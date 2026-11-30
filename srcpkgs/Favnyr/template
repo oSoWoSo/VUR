@@ -1,0 +1,20 @@
+# Template file for 'Favnyr'
+pkgname=Favnyr
+version=0.3.9
+revision=1
+build_style=cargo
+make_install_args="--path crates/favnyr-gui"
+hostmakedepends="pkg-config"
+makedepends="fontconfig-devel"
+checkdepends="dejavu-fonts-ttf"
+short_desc="Modern and lightweight file manager for Windows and Linux"
+maintainer="zenobit <zen@osowoso.org>"
+license="GPL-3.0-only"
+homepage="https://github.com/GlitchAwakened/Favnyr"
+distfiles="https://github.com/GlitchAwakened/Favnyr/archive/refs/tags/v${version}.tar.gz"
+checksum=7e1eba07d803566c884c93760a85b718a582194129e833fb746954c29e39246b
+
+post_install() {
+	vinstall crates/favnyr-gui/assets/favnyr.svg 644 usr/share/icons/hicolor/scalable/apps
+	vinstall packaging/favnyr.desktop 644 usr/share/applications
+}
