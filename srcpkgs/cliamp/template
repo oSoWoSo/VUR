@@ -1,0 +1,31 @@
+# Template file for 'cliamp'
+pkgname=cliamp
+version=2.5.0
+revision=1
+build_style=go
+go_import_path=github.com/bjarneo/cliamp
+go_ldflags="-X main.version=v${version}"
+hostmakedepends="pkg-config"
+makedepends="alsa-lib-devel libvorbis-devel libogg-devel libflac-devel mpg123-devel"
+depends="$(vopt_if yt yt-dlp) $(vopt_if ff ffmpeg6) $(vopt_if pa pulseaudio-alsa) $(vopt_if pw alsa-pipewire)"
+short_desc="Terminal music player inspired by winamp"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/bjarneo/cliamp"
+distfiles="https://github.com/bjarneo/cliamp/archive/refs/tags/v${version}.tar.gz"
+checksum=80cdbb837892a5f5351c4389264fed6933e68756b5e6e71a395eaa2abb6ad30e
+
+build_options="ff yt pa pw"
+build_options_default="ff yt pw"
+desc_option_ff="Enable AAC, ALAC, Opus, WMA playback support"
+desc_option_yt="Enable YouTube, SoundCloud, Bandcamp, Bilibili, NetEase Cloud Music support"
+desc_option_pa="Use pulseaudio-alsa backend"
+desc_option_pw="Use alsa-pipewire backend"
+
+post_install() {
+	vlicense LICENSE
+	vdoc README.md
+	for doc in docs/*; do
+		vdoc "$doc"
+	done
+}
