@@ -1,0 +1,13 @@
+# Template file for 'lgogdownloader'
+pkgname=lgogdownloader
+version=3.21
+revision=1
+build_style=cmake
+hostmakedepends="pkg-config"
+makedepends="boost-devel libcurl-devel jsoncpp-devel tinyxml2-devel rhash-devel libtidy5-devel"
+short_desc="Unofficial downloader to GOG.com for Linux users"
+maintainer="zenobit <zen@osowoso.org>"
+license="WTFPL"
+homepage="https://github.com/Sude-/lgogdownloader"
+distfiles="https://github.com/Sude-/lgogdownloader/archive/refs/tags/v${version}.tar.gz"
+checksum=13b0b4212237ef22fae3bee767556c52740a663ddd4cc98716340ab178b87d72
