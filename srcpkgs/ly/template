@@ -1,0 +1,35 @@
+# Template file for 'ly'
+pkgname=ly
+version=1.5.0
+revision=1
+archs="i686 x86_64"
+build_style=zig-build
+conf_files="/etc/ly/config.ini"
+makedepends="pam-devel libxcb-devel"
+depends="pam util-linux"
+short_desc="Lightweight TUI (ncurses-like) display manager for Linux and BSD"
+maintainer="zenobit <zen@osowoso.org>"
+license="WTFPL-2.0"
+homepage="https://codeberg.org/fairyglade/ly"
+changelog="https://codeberg.org/fairyglade/ly/releases/"
+distfiles="https://codeberg.org/fairyglade/ly/archive/v${version}.tar.gz"
+checksum=115a7f7fb281803ca7f9e0ddbdf76834a53f7fa6bc702d766d03772ce1976dc3
+nopie_files="/usr/bin/ly"
+
+do_install() {
+	vbin zig-out/usr/bin/ly
+	vmkdir etc/ly/lang
+	vcopy res/config.ini etc/ly
+	vcopy res/setup.sh etc/ly
+	vcopy res/lang etc/ly
+	vmkdir etc/pam.d
+	vinstall res/pam.d/ly 0644 etc/pam.d
+	vmkdir etc/sv/ly
+	for FILE in res/ly-runit-service/*; do
+		vinstall ${FILE} 0755 etc/sv/ly
+	done
+}
+
+post_install() {
+	vlicense license.md
+}
