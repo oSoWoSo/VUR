@@ -1,0 +1,24 @@
+Do not request fortify on the one translation unit built without optimization.
+
+The bundled Google Test amalgamation is compiled at -O0 to keep test builds
+fast, while the distribution hardening adds -D_FORTIFY_SOURCE=2 to CXXFLAGS.
+glibc warns when fortify is requested without optimization:
+
+    features.h:435: warning: #warning _FORTIFY_SOURCE requires compiling with
+    optimization (-O) [-Wcpp]
+
+-D_FORTIFY_SOURCE=2 followed by -U_FORTIFY_SOURCE undefines it for that file
+only; every other target keeps the hardening flags and its optimization level.
+
+--- a/test/gtest/CMakeLists.txt
++++ b/test/gtest/CMakeLists.txt
+@@ -7,7 +7,8 @@
+ # at http://code.google.com/p/googletest/wiki/FAQ for more details.
+ add_library(gtest STATIC
+   gmock-gtest-all.cc gmock/gmock.h gtest/gtest.h gtest/gtest-spi.h)
+-set_source_files_properties(gmock-gtest-all.cc PROPERTIES COMPILE_OPTIONS "-O0")
++# Built without optimization, so drop the hardening define that needs it.
++set_source_files_properties(gmock-gtest-all.cc PROPERTIES COMPILE_OPTIONS "-O0;-U_FORTIFY_SOURCE")
+ target_include_directories(gtest SYSTEM PUBLIC .)
+ target_compile_features(gtest PUBLIC cxx_std_11)
+ 
