@@ -1,0 +1,29 @@
+# Template file for 'simdjson'
+pkgname=simdjson
+version=5.3.0
+revision=1
+build_style=cmake
+configure_args="-DBUILD_SHARED_LIBS=ON -DSIMDJSON_ALLOW_DOWNLOADS=OFF"
+short_desc="High-performance JSON parser for C++"
+maintainer="zenobit <zen@osowoso.org>"
+license="Apache-2.0"
+homepage="https://github.com/simdjson/simdjson"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=5e59df8bd3fa760937e6a2ca68193399c85b52b5042716700b149a734737dced
+
+if [ "$XBPS_CHECK_PKGS" ] && [ -z "$CROSS_BUILD" ]; then
+	configure_args+=" -DSIMDJSON_DEVELOPER_MODE=ON"
+else
+	configure_args+=" -DSIMDJSON_DEVELOPER_MODE=OFF"
+fi
+
+simdjson-devel_package() {
+	depends="${sourcepkg}>=${version}_${revision}"
+	short_desc+=" - development files"
+	pkg_install() {
+		vmove usr/include
+		vmove usr/lib/cmake
+		vmove usr/lib/pkgconfig
+		vmove "usr/lib/*.so"
+	}
+}

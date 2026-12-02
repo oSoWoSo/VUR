@@ -1,0 +1,63 @@
+# Template file for 'libpng-ladybird'
+pkgname=libpng-ladybird
+version=1.6.59
+revision=2
+build_style=cmake
+configure_args="-DPNG_SHARED=OFF -DPNG_STATIC=ON -DPNG_TOOLS=OFF -DPNG_TESTS=OFF
+ -DPNG_PREFIX=ladybird_ -DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+cmake_builddir=build
+makedepends="zlib-devel"
+depends="${makedepends}"
+short_desc="Private libpng with APNG support for Ladybird"
+maintainer="zenobit <zen@osowoso.org>"
+license="Libpng"
+homepage="http://www.libpng.org/pub/png/libpng.html"
+distfiles="${SOURCEFORGE_SITE}/libpng/libpng-${version}.tar.xz
+ https://downloads.sourceforge.net/project/libpng-apng/libpng16/${version}/libpng-${version}-apng.patch.gz"
+checksum="d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389
+ 29693a9c9953ca1e88e25401ee500ed959e73f93dc98163fa967df71d3e7a990"
+skip_extraction="libpng-${version}-apng.patch.gz"
+
+post_extract() {
+	zcat "${XBPS_SRCDISTDIR}/${pkgname}-${version}/libpng-${version}-apng.patch.gz" | patch -Np1
+}
+
+do_check() {
+	# Match the installed layout; do not accidentally consume system/build headers.
+	local _stage="$PWD/$cmake_builddir/check-root"
+	mkdir -p "$_stage/usr/include/libpng-ladybird" "$_stage/usr/lib"
+	cp png.h pngconf.h "$cmake_builddir/pnglibconf.h" "$_stage/usr/include/libpng-ladybird/"
+	cp "$cmake_builddir/libpng16.a" "$_stage/usr/lib/libpng-ladybird.a"
+
+	${NM} -g --defined-only "$_stage/usr/lib/libpng-ladybird.a" > "$cmake_builddir/png-symbols"
+	# Check every public API remapping emitted into the installed configuration.
+	awk '
+		FNR == NR {
+			if ($1 == "#define" && $2 ~ /^png_/ && $3 ~ /^ladybird_png_/)
+				renames[$2] = $3
+			next
+		}
+		NF >= 3 { defined[$NF] = 1 }
+		END {
+			bad = renames["png_get_acTL"] != "ladybird_png_get_acTL"
+			for (name in renames) {
+				if (defined[name] || !defined[renames[name]]) {
+					print "Incorrect libpng symbol prefix: " name
+					bad = 1
+				}
+			}
+			exit bad
+		}' "$_stage/usr/include/libpng-ladybird/pnglibconf.h" "$cmake_builddir/png-symbols"
+	${CC} ${CPPFLAGS} ${CFLAGS} ${LDFLAGS} -Werror=implicit-function-declaration \
+		-I"$_stage/usr/include/libpng-ladybird" "${FILESDIR}/png-check.c" \
+		"$_stage/usr/lib/libpng-ladybird.a" -lz -lm -o "$cmake_builddir/png-check"
+	"$cmake_builddir/png-check"
+}
+
+do_install() {
+	vinstall "${cmake_builddir}/libpng16.a" 644 usr/lib libpng-ladybird.a
+	vinstall png.h 644 usr/include/libpng-ladybird
+	vinstall pngconf.h 644 usr/include/libpng-ladybird
+	vinstall "${cmake_builddir}/pnglibconf.h" 644 usr/include/libpng-ladybird
+	vlicense LICENSE
+}

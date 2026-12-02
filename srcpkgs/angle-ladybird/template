@@ -1,0 +1,102 @@
+# Template file for 'angle-ladybird'
+pkgname=angle-ladybird
+version=7258
+revision=3
+build_style=cmake
+configure_args="-DPORT=Linux -DBUILD_SHARED_LIBS=OFF"
+hostmakedepends="python3 python3-ply"
+makedepends="libglvnd-devel zlib-devel"
+depends="${makedepends}"
+short_desc="ANGLE OpenGL ES libraries built for Ladybird"
+maintainer="zenobit <zen@osowoso.org>"
+license="BSD-3-Clause"
+homepage="https://angleproject.org/"
+_angle_commit=d9fc4a372074b1079c193c422fc4a180e79b6636
+_zlib_commit=4028ebf8710ee39d2286cb0f847f9b95c59f84d8
+_webkit_commit=0742522b24152262b04913242cb0b3c48de92ba0
+_chromium_commit=aa04f175415addb04bb78936b0d8b973fbd8ea61
+_ladybird_version=2026.48.1
+_webkit_angle="https://raw.githubusercontent.com/WebKit/WebKit/${_webkit_commit}/Source/ThirdParty/ANGLE"
+distfiles="https://github.com/google/angle/archive/${_angle_commit}.tar.gz
+ https://github.com/LadybirdBrowser/ladybird/archive/refs/tags/${_ladybird_version}.tar.gz>ladybird-${_ladybird_version}.tar.gz
+ https://chromium.googlesource.com/chromium/src/third_party/zlib/+/${_zlib_commit}/google/compression_utils_portable.cc?format=TEXT>compression_utils_portable.cc.base64
+ https://chromium.googlesource.com/chromium/src/third_party/zlib/+/${_zlib_commit}/google/compression_utils_portable.h?format=TEXT>compression_utils_portable.h.base64
+ https://chromium.googlesource.com/chromium/src/+/${_chromium_commit}/LICENSE?format=TEXT>LICENSE.chromium.base64
+ ${_webkit_angle}/gni-to-cmake.py
+ ${_webkit_angle}/include/CMakeLists.txt>angle-include.cmake"
+checksum="f79fafb41e372942f167aa7fd5c2b121bb8dfd89fd2f64b70114b40745f1cd0e
+ 62c25780d757c63f7d91feb5459f6c5c07b7536816f05c628695fd4e11093505
+ a5c162b225693563ea2f63bffef49f13a1093339622597a43006c5e0c0a0a690
+ fb54bceacf43f063a6848a307e8776feb8536db1ec7e934dc6009c444dc7a6c4
+ 363eddfec00830d4826f38173bd40a17eeada40a947a8d93b935371a1ae5a6d1
+ 687f7099f7ca29561895e0555e6f1c9eef5b3169a75355a68a4c837dfe6168bd
+ c7855853548440805364e501c7d1522d60061fd8c650158e3e33c3b4cab54477"
+skip_extraction="ladybird-${_ladybird_version}.tar.gz compression_utils_portable.cc.base64
+ compression_utils_portable.h.base64 LICENSE.chromium.base64 gni-to-cmake.py angle-include.cmake"
+
+case "$XBPS_TARGET_MACHINE" in
+	x86_64*|aarch64*|ppc64*|riscv64*|loongarch64*) configure_args+=" -DANGLE_IS_64_BIT_CPU=ON" ;;
+	*) configure_args+=" -DANGLE_IS_32_BIT_CPU=ON" ;;
+esac
+
+post_extract() {
+	local _distdir="${XBPS_SRCDISTDIR}/${pkgname}-${version}"
+	local _overlay="$wrksrc/.ladybird-angle"
+	mkdir -p "$_overlay" third_party/zlib/google
+	bsdtar -xf "$_distdir/ladybird-${_ladybird_version}.tar.gz" -C "$_overlay" --strip-components=6 \
+		"ladybird-${_ladybird_version}/Meta/CMake/vcpkg/overlay-ports/angle"
+	# Gitiles archives embed request timestamps; fetch only the two required blobs.
+	base64 -d "$_distdir/compression_utils_portable.cc.base64" > third_party/zlib/google/compression_utils_portable.cc
+	base64 -d "$_distdir/compression_utils_portable.h.base64" > third_party/zlib/google/compression_utils_portable.h
+	base64 -d "$_distdir/LICENSE.chromium.base64" > LICENSE.chromium
+
+	local _patch
+	for _patch in "$_overlay"/00*.patch; do
+		patch -Np1 < "$_patch"
+	done
+	cp -r "$_overlay"/cmake-buildsystem/. .
+	vsed -i 's|\$<INSTALL_INTERFACE:include>|$<INSTALL_INTERFACE:include/angle>|' CMakeLists.txt
+	cp "$_overlay/unofficial-angle-config.cmake" .
+	vsed -i '/find_dependency(ZLIB)/a find_dependency(Threads)' unofficial-angle-config.cmake
+	cp "$_distdir/angle-include.cmake" include/CMakeLists.txt
+
+	printf '#define ANGLE_COMMIT_HASH "%s"\n#define ANGLE_COMMIT_HASH_SIZE 12\n#define ANGLE_COMMIT_DATE "unknown"\n#define ANGLE_REVISION %s\n' \
+		"${_angle_commit:0:12}" "$version" > src/common/angle_commit.h
+	printf '#define ANGLE_PROGRAM_VERSION "%s"\n#define ANGLE_PROGRAM_VERSION_HASH_SIZE 12\n' \
+		"${_angle_commit:0:12}" > src/common/ANGLEShaderProgramVersion.h
+	cp src/common/angle_commit.h src/common/ANGLEShaderProgramVersion.h .
+
+	python3 "$_distdir/gni-to-cmake.py" src/compiler.gni Compiler.cmake
+	python3 "$_distdir/gni-to-cmake.py" src/libGLESv2.gni GLESv2.cmake
+	local _renderer _cmake
+	for _renderer in d3d gl metal; do
+		case "$_renderer" in
+			d3d) _cmake=D3D ;;
+			gl) _cmake=GL ;;
+			metal) _cmake=Metal ;;
+		esac
+		python3 "$_distdir/gni-to-cmake.py" "src/libANGLE/renderer/$_renderer/BUILD.gn" \
+			"${_cmake}.cmake" --prepend "src/libANGLE/renderer/$_renderer/"
+	done
+}
+
+do_check() {
+	# Exercise the exported static targets without Ladybird finding Threads first.
+	cmake --install "${cmake_builddir:-build}" --prefix "$wrksrc/check-root"
+	cmake -S "${FILESDIR}/check" -B check-build -G Ninja \
+		-DCMAKE_PREFIX_PATH="$wrksrc/check-root" \
+		-DCMAKE_CXX_FLAGS="$CPPFLAGS $CXXFLAGS" \
+		-DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS"
+	cmake --build check-build
+	check-build/angle-check
+}
+
+post_install() {
+	# Keep ANGLE's headers separate from Mesa's EGL and GLES headers.
+	local _dir
+	for _dir in "$DESTDIR"/usr/include/*; do
+		[ "${_dir##*/}" = angle ] || rm -r "$_dir"
+	done
+	vlicense LICENSE
+	vlicense LICENSE.chromium
+}

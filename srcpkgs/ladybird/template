@@ -1,0 +1,93 @@
+# Template file for 'ladybird'
+pkgname=ladybird
+version=2026.48.1
+revision=4
+archs="x86_64 aarch64" # Skip other archs and musl for now
+build_style=cmake
+build_helper=rust
+configure_args="-DENABLE_INSTALL_HEADERS=OFF
+ -DENABLE_NETWORK_DOWNLOADS=OFF -DLADYBIRD_ENABLE_UPDATE_CHECK=OFF
+ -DLADYBIRD_VERSION=${version}
+ -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DLAGOM_USE_LINKER=lld
+ -DCMAKE_INSTALL_LIBDIR=lib/ladybird -DCMAKE_INSTALL_LIBEXECDIR=lib/ladybird
+ -DPNG_LIBRARY=/usr/lib/libpng-ladybird.a -DPNG_PNG_INCLUDE_DIR=/usr/include/libpng-ladybird"
+# Math headers pinned by upstream's llvm-libc vcpkg overlay.
+_llvm_libc_commit=e54169423e7ee5d8b41c2f1b6f7a59000c901ee0
+_hsts_commit=aa04f175415addb04bb78936b0d8b973fbd8ea61
+hostmakedepends="cargo clang22 git glslang lld22 pkg-config python3"
+makedepends="dbus-devel glib-devel linux-headers pulseaudio-devel qt6-base-devel
+ qt6-position-devel xcb-util-wm-devel libedit-devel mimalloc-devel fast_float
+ simdutf-devel zmij harfbuzz-devel libjpeg-turbo-devel libavif-devel libpng-ladybird
+ libwebp-devel woff2-devel wuffs ffmpeg-ladybird-devel libdrm-devel VulkanMemoryAllocator Vulkan-Headers
+ vulkan-loader-devel fontconfig-devel libcurl-devel icu-devel openssl-devel SDL3-devel
+ simdjson-devel sqlite-devel zlib-devel libpsl-devel angle-ladybird skia-ladybird-devel"
+# The browser loads the private FFmpeg libraries with dlopen().
+# FontPlugin requires usable system fonts, including a monospace family.
+depends="ca-certificates ffmpeg-ladybird qt6-wayland-client
+ virtual?font:monospace virtual?font:sans-serif virtual?font:serif"
+checkdepends="procps-ng python3-cryptography python3-yaml python3-requests python3-six"
+short_desc="Truly independent web browser"
+maintainer="zenobit <zen@osowoso.org>"
+license="BSD-2-Clause AND Apache-2.0 WITH LLVM-exception"
+homepage="https://github.com/LadybirdBrowser/ladybird"
+distfiles="https://github.com/LadybirdBrowser/ladybird/archive/refs/tags/${version}.tar.gz
+ https://github.com/llvm/llvm-project/archive/${_llvm_libc_commit}.tar.gz>llvm-project-${_llvm_libc_commit}.tar.gz
+ https://chromium.googlesource.com/chromium/src/+/${_hsts_commit}/net/http/transport_security_state_static.json?format=TEXT>transport_security_state_static.json.base64
+ https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz
+ https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz
+ https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz"
+checksum="62c25780d757c63f7d91feb5459f6c5c07b7536816f05c628695fd4e11093505
+ db3ee51752d716118e3ff1109c7920a32dfc29bd414112e8d18ff6280e608c1c
+ ef67fe36911e699e63594b83ee70bd621203e872dd8b3cceb60b4857bfa51265
+ d4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a
+ de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f
+ 7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3"
+skip_extraction="llvm-project-${_llvm_libc_commit}.tar.gz transport_security_state_static.json.base64
+ ffmpeg-6.1.6.tar.xz ffmpeg-7.1.5.tar.xz ffmpeg-8.1.3.tar.xz"
+nocross="Uses native Rust and graphics dependencies"
+# The Lagom shared libraries are internal to the browser and its helpers.
+noshlibprovides=yes
+make_check=no # builds?
+
+if [ "$XBPS_CHECK_PKGS" ] && [ -z "$CROSS_BUILD" ]; then
+	#configure_args+=" -DBUILD_TESTING=ON"
+	echo -e "\n\nTry build without tests for now, just to see where we ends up\n\n"
+	configure_args+=" -DBUILD_TESTING=OFF"
+else
+	configure_args+=" -DBUILD_TESTING=OFF"
+fi
+
+post_extract() {
+	local _distdir="${XBPS_SRCDISTDIR}/${pkgname}-${version}"
+	mkdir -p llvm-libc caches/{HSTSPreload,FFmpegHeaders}
+	bsdtar -xf "$_distdir/llvm-project-${_llvm_libc_commit}.tar.gz" \
+		-C llvm-libc --strip-components=2 "llvm-project-${_llvm_libc_commit}/libc"
+	# GitHub records the release commit in the checksummed archive's PAX header.
+	python3 -c 'import sys, tarfile; print(tarfile.open(sys.argv[1]).pax_headers["comment"])' \
+		"$_distdir/${version}.tar.gz" > REVISION
+	base64 -d "$_distdir/transport_security_state_static.json.base64" > caches/HSTSPreload/transport_security_state_static.json
+	cp "$_distdir"/ffmpeg-*.tar.xz caches/FFmpegHeaders/
+}
+
+pre_configure() {
+	configure_args+=" -DLLVM_LIBC_INCLUDE_DIR=${wrksrc} -DLADYBIRD_CACHE_DIR=${wrksrc}/caches"
+}
+
+doo_check() {
+	# AT-SPI/Orca integration needs a live desktop and accessibility bus.
+	LADYBIRD_SOURCE_DIR="$wrksrc" QT_QPA_PLATFORM=offscreen \
+		ctest --test-dir "${cmake_builddir:-build}" \
+		--output-on-failure -j "$XBPS_MAKEJOBS" \
+		-E '^LibWebAccessibilityBridgeLayer[12]$'
+}
+
+do_install() {
+	DESTDIR="$DESTDIR" cmake --install "${cmake_builddir:-build}" --component ladybird_Runtime
+	DESTDIR="$DESTDIR" cmake --install "${cmake_builddir:-build}" --component ladybird_Freedesktop
+	ln -s Ladybird "$DESTDIR/usr/bin/ladybird"
+}
+
+post_install() {
+	vlicense LICENSE
+	vlicense llvm-libc/LICENSE.TXT LICENSE.llvm-libc
+}

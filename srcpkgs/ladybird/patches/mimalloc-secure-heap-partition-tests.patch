@@ -1,0 +1,17 @@
+Collect delayed frees before the heap-partition reuse tests. Void's secure
+mimalloc 3 delays reuse of freed blocks; forced collection makes the positive
+controls meaningful without changing allocator security or the assertions.
+The remaining live blocks keep the freed block's page in the general heap,
+so the negative controls still check that buffer partitions cannot reuse it.
+
+--- a/Tests/AK/TestHeapPartition.cpp
++++ b/Tests/AK/TestHeapPartition.cpp
+@@ -34,6 +34,8 @@
+     result.freed = result.live[batch_size / 2];
+     kfree(result.freed);
+     result.live[batch_size / 2] = nullptr;
++    // Make secure mimalloc's delayed frees available before checking reuse.
++    ak_kmalloc_collect();
+     return result;
+ }
+ 
