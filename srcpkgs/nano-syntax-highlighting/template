@@ -1,0 +1,15 @@
+# Template file for 'nano-syntax-highlighting'
+pkgname=nano-syntax-highlighting
+version=2026.12.01
+revision=1
+short_desc="Improved nano syntax highlighting files"
+maintainer="Coolllyn <leanhduc673@gmail.com>"
+license="GPL-3.0-or-later"
+homepage="https://github.com/galenguyer/nano-syntax-highlighting"
+distfiles="https://github.com/galenguyer/nano-syntax-highlighting/archive/refs/tags/${version}.tar.gz"
+checksum="f1b22c6f24fd9088a1260e807d73a0b516ded2e7370aeb63363ba1bd5221e4b4"
+
+do_install() {
+	vmkdir usr/share/nano-syntax-highlighting
+	vcopy *.nanorc usr/share/nano-syntax-highlighting/
+}
