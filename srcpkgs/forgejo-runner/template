@@ -1,0 +1,16 @@
+# Template file for 'forgejo-runner'
+pkgname=forgejo-runner
+version=13.3.0
+revision=1
+build_style=go
+go_import_path="code.forgejo.org/forgejo/runner/v13"
+hostmakedepends="go git"
+#checkdepends="docker"
+short_desc="Continuous integration for Forgejo"
+maintainer="zenobit <zen@osowoso.org>"
+license="GPL-3.0-or-later"
+homepage="https://code.forgejo.org/forgejo/runner"
+changelog="https://code.forgejo.org/forgejo/runner/raw/branch/main/RELEASE-NOTES.md"
+distfiles="https://code.forgejo.org/forgejo/runner/archive/v${version}.tar.gz"
+checksum=d3ffdb586c8ea16cf2c18e68cdee9cf66dbc31a2a08e651987ab64df17b48170
+make_check=no # Investigating
