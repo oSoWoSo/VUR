@@ -1,0 +1,327 @@
+Ladybird's LibSandbox assumes glibc. musl's struct msghdr carries __pad1/__pad2 fields
+that designated initialisers leave out, and -Wmissing-designated-field-initializers turns
+that into an error under the project's -Werror set; musl's CMSG_NXTHDR compares a size_t
+against a ptrdiff_t, which -Wsign-compare rejects; and musl's <sys/ioctl.h> does not export
+the glibc-only _IOC_TYPESHIFT/_IOC_TYPEMASK helpers Seccomp.cpp uses to filter ioctl type
+numbers.
+
+The msghdr values are zero-initialised and their fields assigned instead (same semantics on
+both libcs, and the padding does have to be zero), the three cmsg walks get an
+AK_PRAGMA push/pop the way LibCore/Socket.cpp already handles the same macro, and the two
+ioctl helpers are defined when the libc does not provide them.
+
+--- a/Libraries/LibSandbox/ConnectBroker.cpp
++++ b/Libraries/LibSandbox/ConnectBroker.cpp
+@@ -4,6 +4,7 @@
+  * SPDX-License-Identifier: BSD-2-Clause
+  */
+ 
++#include <AK/Diagnostics.h>
+ #include <LibSandbox/ConnectBroker.h>
+ 
+ #if defined(AK_OS_LINUX)
+@@ -43,15 +44,11 @@
+         char space[CMSG_SPACE(2 * sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = &control,
+-        .msg_controllen = sizeof(control),
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
++    message.msg_control = &control;
++    message.msg_controllen = sizeof(control);
+ 
+     ssize_t received = 0;
+     do {
+@@ -69,6 +66,10 @@
+     int received_fds[maximum_received_fds];
+     size_t received_fd_count = 0;
+ 
++    // musl's CMSG_NXTHDR compares a size_t against a ptrdiff_t, which
++    // -Wsign-compare rejects under -Werror.
++    AK_PRAGMA(GCC diagnostic push);
++    AK_PRAGMA(GCC diagnostic ignored "-Wsign-compare");
+     for (auto* header = CMSG_FIRSTHDR(&message); header; header = CMSG_NXTHDR(&message, header)) {
+         if (header->cmsg_level != SOL_SOCKET || header->cmsg_type != SCM_RIGHTS)
+             continue;
+@@ -81,6 +82,7 @@
+             ++received_fd_count;
+         }
+     }
++    AK_PRAGMA(GCC diagnostic pop);
+ 
+     auto close_received_fds = [&] {
+         for (size_t i = 0; i < received_fd_count; ++i)
+@@ -159,15 +161,9 @@
+         char space[CMSG_SPACE(sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = nullptr,
+-        .msg_controllen = 0,
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
+ 
+     if (connected_fd >= 0) {
+         message.msg_control = &control;
+--- a/Libraries/LibSandbox/FileBroker.cpp
++++ b/Libraries/LibSandbox/FileBroker.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <AK/ByteString.h>
++#include <AK/Diagnostics.h>
+ #include <AK/Format.h>
+ #include <AK/HashTable.h>
+ #include <AK/Noncopyable.h>
+@@ -560,15 +561,9 @@
+         char space[CMSG_SPACE(sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = nullptr,
+-        .msg_controllen = 0,
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
+ 
+     if (fd >= 0) {
+         message.msg_control = &control;
+@@ -678,15 +673,11 @@
+             char space[CMSG_SPACE(4 * sizeof(int))];
+         } control {};
+ 
+-        msghdr message {
+-            .msg_name = nullptr,
+-            .msg_namelen = 0,
+-            .msg_iov = &io,
+-            .msg_iovlen = 1,
+-            .msg_control = &control,
+-            .msg_controllen = sizeof(control),
+-            .msg_flags = 0,
+-        };
++        msghdr message {};
++        message.msg_iov = &io;
++        message.msg_iovlen = 1;
++        message.msg_control = &control;
++        message.msg_controllen = sizeof(control);
+ 
+         ssize_t received = 0;
+         do {
+@@ -697,6 +688,10 @@
+ 
+         int fds[8];
+         size_t fd_count = 0;
++        // musl's CMSG_NXTHDR compares a size_t against a ptrdiff_t, which
++        // -Wsign-compare rejects under -Werror.
++        AK_PRAGMA(GCC diagnostic push);
++        AK_PRAGMA(GCC diagnostic ignored "-Wsign-compare");
+         for (auto* header = CMSG_FIRSTHDR(&message); header; header = CMSG_NXTHDR(&message, header)) {
+             if (header->cmsg_level != SOL_SOCKET || header->cmsg_type != SCM_RIGHTS || header->cmsg_len < CMSG_LEN(0))
+                 continue;
+@@ -704,6 +699,7 @@
+             for (size_t i = 0; i < count && fd_count < 8; ++i)
+                 memcpy(&fds[fd_count++], CMSG_DATA(header) + i * sizeof(int), sizeof(int));
+         }
++        AK_PRAGMA(GCC diagnostic pop);
+         ScopeGuard close_fds = [&] {
+             for (size_t i = 0; i < fd_count; ++i)
+                 close(fds[i]);
+--- a/Libraries/LibSandbox/Seccomp.cpp
++++ b/Libraries/LibSandbox/Seccomp.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <AK/Array.h>
++#include <AK/Diagnostics.h>
+ #include <LibCore/CrashHandler.h>
+ #include <LibSandbox/ConnectBroker.h>
+ #include <LibSandbox/FileBroker.h>
+@@ -32,6 +33,13 @@
+ #include <sys/un.h>
+ #include <unistd.h>
+ 
++// musl's <sys/ioctl.h> does not export the glibc-only _IOC_* masking helpers; the
++// Linux ioctl ABI puts the type field in bits 8..16 for every architecture here.
++#ifndef _IOC_TYPESHIFT
++#    define _IOC_TYPESHIFT 8
++#    define _IOC_TYPEMASK ((1u << 8) - 1)
++#endif
++
+ #ifndef SYS_SECCOMP
+ #    define SYS_SECCOMP 1
+ #endif
+@@ -1297,15 +1305,11 @@
+         char space[CMSG_SPACE(3 * sizeof(int))];
+     } request_control {};
+ 
+-    msghdr request_message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &request_io,
+-        .msg_iovlen = 1,
+-        .msg_control = &request_control,
+-        .msg_controllen = CMSG_SPACE(passed_fd_count * sizeof(int)),
+-        .msg_flags = 0,
+-    };
++    msghdr request_message {};
++    request_message.msg_iov = &request_io;
++    request_message.msg_iovlen = 1;
++    request_message.msg_control = &request_control;
++    request_message.msg_controllen = static_cast<socklen_t>(CMSG_SPACE(passed_fd_count * sizeof(int)));
+ 
+     auto* request_header = CMSG_FIRSTHDR(&request_message);
+     request_header->cmsg_level = SOL_SOCKET;
+@@ -1336,15 +1340,11 @@
+         char space[CMSG_SPACE(sizeof(int))];
+     } response_control {};
+ 
+-    msghdr response_message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &response_io,
+-        .msg_iovlen = 1,
+-        .msg_control = &response_control,
+-        .msg_controllen = sizeof(response_control),
+-        .msg_flags = 0,
+-    };
++    msghdr response_message {};
++    response_message.msg_iov = &response_io;
++    response_message.msg_iovlen = 1;
++    response_message.msg_control = &response_control;
++    response_message.msg_controllen = sizeof(response_control);
+ 
+     ssize_t received = 0;
+     do {
+@@ -1357,6 +1357,10 @@
+     if (received < 0)
+         return -saved_errno;
+ 
++    // musl's CMSG_NXTHDR compares a size_t against a ptrdiff_t, which
++    // -Wsign-compare rejects under -Werror.
++    AK_PRAGMA(GCC diagnostic push);
++    AK_PRAGMA(GCC diagnostic ignored "-Wsign-compare");
+     for (auto* header = CMSG_FIRSTHDR(&response_message); header; header = CMSG_NXTHDR(&response_message, header)) {
+         if (header->cmsg_level != SOL_SOCKET || header->cmsg_type != SCM_RIGHTS)
+             continue;
+@@ -1372,6 +1376,7 @@
+                 close(fd);
+         }
+     }
++    AK_PRAGMA(GCC diagnostic pop);
+ 
+     return received;
+ }
+--- a/Tests/LibSandbox/TestSeccomp.cpp
++++ b/Tests/LibSandbox/TestSeccomp.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <AK/Array.h>
++#include <AK/Diagnostics.h>
+ #include <AK/Atomic.h>
+ #include <AK/OwnPtr.h>
+ #include <AK/StringBuilder.h>
+@@ -1333,15 +1334,11 @@
+         char space[CMSG_SPACE(2 * sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = &control,
+-        .msg_controllen = sizeof(control),
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
++    message.msg_control = &control;
++    message.msg_controllen = sizeof(control);
+ 
+     auto* header = CMSG_FIRSTHDR(&message);
+     header->cmsg_level = SOL_SOCKET;
+@@ -1366,15 +1363,11 @@
+         char space[CMSG_SPACE(sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = &control,
+-        .msg_controllen = sizeof(control),
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
++    message.msg_control = &control;
++    message.msg_controllen = sizeof(control);
+ 
+     ssize_t received = 0;
+     do {
+@@ -1386,6 +1379,10 @@
+ 
+     // A successful answer carries the connected socket. Close it here rather than leaving it to the
+     // kernel, so that a test counting descriptors is counting something it fully accounts for.
++    // musl's CMSG_NXTHDR compares a size_t against a ptrdiff_t, which
++    // -Wsign-compare rejects under -Werror.
++    AK_PRAGMA(GCC diagnostic push);
++    AK_PRAGMA(GCC diagnostic ignored "-Wsign-compare");
+     for (auto* header = CMSG_FIRSTHDR(&message); header; header = CMSG_NXTHDR(&message, header)) {
+         if (header->cmsg_level != SOL_SOCKET || header->cmsg_type != SCM_RIGHTS)
+             continue;
+@@ -1396,6 +1393,7 @@
+             VERIFY(close(fd) == 0);
+         }
+     }
++    AK_PRAGMA(GCC diagnostic pop);
+ 
+     return response.error;
+ }
+@@ -1584,15 +1582,11 @@
+         char space[CMSG_SPACE(2 * sizeof(int))];
+     } control {};
+ 
+-    msghdr message {
+-        .msg_name = nullptr,
+-        .msg_namelen = 0,
+-        .msg_iov = &io,
+-        .msg_iovlen = 1,
+-        .msg_control = &control,
+-        .msg_controllen = sizeof(control),
+-        .msg_flags = 0,
+-    };
++    msghdr message {};
++    message.msg_iov = &io;
++    message.msg_iovlen = 1;
++    message.msg_control = &control;
++    message.msg_controllen = sizeof(control);
+ 
+     auto* header = CMSG_FIRSTHDR(&message);
+     header->cmsg_level = SOL_SOCKET;

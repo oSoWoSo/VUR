@@ -4695,3 +4695,6 @@ libcgif.so.0 cgif-0.5.3_1
 libdsk.so.5 libdsk-1.5.22_1
 libblend2d.so libblend2d-0.21.2_1
 libqjs.so.0 libquickjs-ng-0.18.0_1
+libsimdjson.so.38 simdjson-5.3.0_1
+libsimdutf.so.39 simdutf-9.5.0_1
+libskia.so.148 skia-ladybird-148_1

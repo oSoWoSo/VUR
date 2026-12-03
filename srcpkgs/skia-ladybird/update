@@ -1,0 +1,3 @@
+# GN builds against a pinned Skia commit; version and _commit are bumped
+# together, so a version-only autobump would break the template.
+disabled="pinned Skia commit"

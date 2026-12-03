@@ -1,0 +1,35 @@
+The LibWeb suite is driven by a single Python fixture server (plain TCP and TLS
+on the GIL) that every worker talks to. Running the suite at full hardware
+concurrency - 16 workers on a 16-core machine - starves that server enough that
+a new TLS connection occasionally misses libcurl's 90 s connect timeout in
+Services/RequestServer/Request.cpp, and
+
+    Tests/LibWeb/Text/input/Fetch/https-request-does-not-wait-on-busy-http1-connection.html
+
+fails with "Request finished with error: Timeout reached, Duration: 90011ms"
+while the other 20542 tests pass; the same build is green on other runs. Cap the
+worker count at 8 (and never above the machine's logical core count) to keep the
+contention bounded. Lower the 8 to 4 if the test still trips.
+
+--- a/Tests/LibWeb/test-web/CMakeLists.txt
++++ b/Tests/LibWeb/test-web/CMakeLists.txt
+@@ -36,9 +36,18 @@
+     ladybird_python_test(test-pointer-input-reset.py
+         PYTHON_EXECUTABLE "${LADYBIRD_TEST_PYTHON}" ARGS $<TARGET_FILE:test-web> TIMEOUT 240)
+ 
++    # The suite shares one Python fixture server (TCP and TLS, under the GIL) between all of its
++    # workers, so running it at full hardware concurrency starves that server. Keep the worker
++    # count bounded to avoid timeouts that have nothing to do with the code under test.
++    cmake_host_system_information(RESULT LADYBIRD_TEST_CORES QUERY NUMBER_OF_LOGICAL_CORES)
++    set(LADYBIRD_TEST_JOBS 8)
++    if(LADYBIRD_TEST_CORES LESS 8)
++        set(LADYBIRD_TEST_JOBS ${LADYBIRD_TEST_CORES})
++    endif()
++
+     add_test(
+         NAME LibWeb
+-        COMMAND $<TARGET_FILE:test-web> --per-test-timeout 120 -v -v
++        COMMAND $<TARGET_FILE:test-web> --per-test-timeout 120 -j ${LADYBIRD_TEST_JOBS} -v -v
+     )
+ 
+     add_test(

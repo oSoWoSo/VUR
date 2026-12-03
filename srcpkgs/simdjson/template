@@ -1,0 +1,43 @@
+# Template file for 'simdjson'
+pkgname=simdjson
+version=5.3.0
+revision=1
+build_style=cmake
+_data_commit=351949906abde446f0314bf79606fb5d884f5be7
+configure_args="-DBUILD_SHARED_LIBS=ON -DSIMDJSON_ALLOW_DOWNLOADS=OFF"
+short_desc="High-performance JSON parser for C++"
+maintainer="zenobit <zen@osowoso.org>"
+license="Apache-2.0"
+homepage="https://github.com/simdjson/simdjson"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz
+ https://github.com/simdjson/simdjson-data/archive/${_data_commit}.tar.gz>simdjson-data-${_data_commit}.tar.gz"
+checksum="5e59df8bd3fa760937e6a2ca68193399c85b52b5042716700b149a734737dced
+ 257371accdfca69814ec88841031bd8183409abf5048fff797df516092b6ded9"
+# Downloads are disabled, so upstream looks for a local copy of the test corpus
+# in dependencies/.cache/simdjson-data; without it ten acceptance tests,
+# including jsoncheck, minefieldcheck and parse_many_test, are not built. Bump
+# _data_commit together with version: the release's dependencies/CMakeLists.txt
+# names the corpus commit it expects.
+skip_extraction="simdjson-data-${_data_commit}.tar.gz"
+
+post_extract() {
+	mkdir -p dependencies/.cache/simdjson-data
+	vsrcextract -C dependencies/.cache/simdjson-data "simdjson-data-${_data_commit}.tar.gz"
+}
+
+if [ "$XBPS_CHECK_PKGS" ] && [ -z "$CROSS_BUILD" ]; then
+	configure_args+=" -DSIMDJSON_DEVELOPER_MODE=ON"
+else
+	configure_args+=" -DSIMDJSON_DEVELOPER_MODE=OFF"
+fi
+
+simdjson-devel_package() {
+	depends="${sourcepkg}>=${version}_${revision}"
+	short_desc+=" - development files"
+	pkg_install() {
+		vmove usr/include
+		vmove usr/lib/cmake
+		vmove usr/lib/pkgconfig
+		vmove "usr/lib/*.so"
+	}
+}

@@ -1,0 +1,36 @@
+Void builds ICU with --with-data-packaging=archive. Load its data before
+restricting the renderer's filesystem; otherwise its first date or locale
+lookup may fail because it cannot open the archive in /usr/share/icu.
+
+--- a/Services/RendererSandboxLinux.cpp
++++ b/Services/RendererSandboxLinux.cpp
+@@ -11,10 +11,19 @@
+ #include <LibWebView/Utilities.h>
+ #include <Services/RendererSandbox.h>
+ 
++#include <unicode/uclean.h>
++
+ namespace RendererSandbox {
+ 
+ ErrorOr<void> apply_sandbox(StringView)
+ {
++    // ICU may store its common data in an external archive instead of a shared library.
++    // Load it while the renderer can still read that archive.
++    UErrorCode status = U_ZERO_ERROR;
++    u_init(&status);
++    if (U_FAILURE(status))
++        return Error::from_string_literal("Could not initialize ICU before entering the renderer sandbox");
++
+     TRY(Sandbox::install_no_new_privileges());
+     TRY(Sandbox::configure_runtime());
+ 
+--- a/Services/WebContent/CMakeLists.txt
++++ b/Services/WebContent/CMakeLists.txt
+@@ -35,6 +35,7 @@
+ 
+ if (LINUX)
+     target_sources(WebContent PRIVATE ../RendererSandboxLinux.cpp)
++    target_link_libraries(WebContent PRIVATE ICU::uc)
+ elseif (APPLE)
+     target_sources(WebContent PRIVATE ../RendererSandboxMacOS.cpp)
+ else()

@@ -1,0 +1,28 @@
+TestGamepadExposure can miss the initial about:blank load notification
+and wait until its watchdog fires. Append a blank iframe to the existing
+document and wait for the UI process to see the hosted child document.
+
+--- a/Tests/LibWebView/TestGamepadExposure.cpp
++++ b/Tests/LibWebView/TestGamepadExposure.cpp
+@@ -158,17 +158,16 @@
+         auto& traversable = view->traversable();
+         give_user_attention(*view, true);
+ 
+-        size_t loads_finished = 0;
+-        view->on_load_finish = [&](auto const&) { ++loads_finished; };
+-        Core::EventLoop::current().spin_until([&] { return loads_finished >= 1; });
+-        view->load_html("<!DOCTYPE html><iframe srcdoc=\"<!DOCTYPE html>\"></iframe>"sv);
++        // The initial about:blank can finish before the view receives load notifications.
++        // Add the iframe directly; this case only needs a hosted child document.
++        view->run_javascript("document.body.append(document.createElement('iframe'));"_string);
+         WebView::CanonicalNavigable* iframe = nullptr;
+         Core::EventLoop::current().spin_until([&] {
+             traversable.for_each_in_subtree([&](WebView::CanonicalNavigable& navigable) {
+                 iframe = &navigable;
+                 return IterationDecision::Break;
+             });
+-            return loads_finished >= 2 && iframe && page.hosts_active_document_of(*iframe);
++            return iframe && page.hosts_active_document_of(*iframe);
+         });
+         start_using_gamepads(*view);
+         VERIFY(iframe->active_document_is_fully_active_descendant_of_a_top_level_traversable_with_user_attention());

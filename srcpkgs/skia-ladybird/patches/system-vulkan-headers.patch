@@ -1,0 +1,15 @@
+Use the system Vulkan headers for both the build and consumers. Defining
+SK_USE_EXTERNAL_VULKAN_HEADERS has no effect in this Skia revision.
+
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -2102,8 +2102,7 @@
+ }
+ 
+ config("use_skia_vulkan_headers") {
+-  include_dirs = [ "include/third_party/vulkan" ]
+-  defines = [ "SK_USE_INTERNAL_VULKAN_HEADERS" ]
++  # Use the distribution's Vulkan-Headers package.
+ }
+ 
+ config("vulkan_memory_allocator") {
