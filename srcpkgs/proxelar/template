@@ -1,0 +1,19 @@
+# Template file for 'proxelar'
+pkgname=proxelar
+version=0.8.0
+revision=1
+build_style=cargo
+build_helper=rust
+make_install_args="--path proxelar-cli"
+hostmakedepends="pkg-config cmake libclang18 clang18 git"
+makedepends="libzstd-devel openssl-devel clang18-devel"
+short_desc="Scriptable local traffic workbench"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/emanuele-em/proxelar"
+distfiles="https://github.com/emanuele-em/proxelar/archive/refs/tags/v${version}.tar.gz"
+checksum=d3ef73e58b51390d451cff33145af25d579a685d29900c3e77c4a0e4584f16e3
+
+post_install() {
+	vlicense LICENSE-MIT
+}
