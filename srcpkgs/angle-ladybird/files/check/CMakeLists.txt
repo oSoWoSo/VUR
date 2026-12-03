@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+project(angle_consumer_check LANGUAGES CXX)
+find_package(unofficial-angle CONFIG REQUIRED)
+add_executable(angle-check main.cpp)
+target_link_libraries(angle-check PRIVATE unofficial::angle::libEGL unofficial::angle::libGLESv2)

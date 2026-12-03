@@ -1,0 +1,5 @@
+# The package is libpng plus the APNG patch, and the patch is published per
+# libpng release. The libpng-apng project therefore decides which version can
+# be packaged: plain libpng may ship a release before its patch exists.
+site="https://sourceforge.net/projects/libpng-apng/rss?path=/libpng16"
+pattern='libpng-\K[0-9.]+(?=-apng\.patch\.gz)'
