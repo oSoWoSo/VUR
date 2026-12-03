@@ -1,0 +1,82 @@
+# Template file for 'rustdesk'
+pkgname=rustdesk
+version=1.5.3
+revision=1
+archs="x86_64 aarch64"
+create_wrksrc=yes
+build_wrksrc="rustdesk-${version}"
+hostmakedepends="pkg-config cargo clang21 cmake python3"
+makedepends="autoconf automake curl git glib-devel gst-plugins-base1-devel tar
+ gstreamer1-devel gtk+3-devel libtool nasm pam-devel pulseaudio-devel unzip zip"
+short_desc="Alternative to AnyDesk"
+maintainer="Bella109 <belladev109@proton.me>"
+license="AGPL-3.0-only AND MIT AND LGPL-2.1-or-later AND custom:EULA"
+# What the package ships, and under what terms:
+#   rustdesk and the in-tree crates (base, clipboard, portable, remote_printer,
+#     virtual_display, libxdo-sys-stub)                        AGPL-3.0-only
+#   hbb_common (submodule) declares no licence of its own; it is part of the
+#     rustdesk project, so it falls under the same AGPL          AGPL-3.0-only
+#   libs/enigo, libs/scrap, the sciter-rs bindings                MIT
+#   ffmpeg, linked statically through hwcodec; the overlay port only passes
+#     --enable-gpl in its Windows branch                          LGPL-2.1-or-later
+#   amd-amf, linked by --enable-amf in the port's Linux branch    MIT
+#   libsciter-gtk.so, prebuilt proprietary engine from Terra Informatica
+#     Software; its EULA text is installed as                       custom:EULA
+#     usr/share/licenses/rustdesk/sciter-EULA.htm
+# aom, libvpx, libyuv, opus and libjpeg-turbo appear in rustdesk's vcpkg.json, but the
+# overlay ffmpeg port enables none of them and no crate in the build links them, so they
+# are build-only and contribute nothing to the package.
+homepage="https://github.com/rustdesk/rustdesk"
+_sciter_commit=f33df075d9eb2f8d252cb88f1b2c8096e56197ed
+distfiles="https://github.com/rustdesk/rustdesk/archive/refs/tags/${version}.tar.gz
+ https://github.com/rustdesk/hbb_common/archive/fae47e024dd83cef6aaecde0aa7d11731df11649.tar.gz
+ https://raw.githubusercontent.com/c-smile/sciter-sdk/${_sciter_commit}/bin.lnx/x64/libsciter-gtk.so>libsciter-gtk-x86_64.so
+ https://raw.githubusercontent.com/c-smile/sciter-sdk/${_sciter_commit}/bin.lnx/arm64/libsciter-gtk.so>libsciter-gtk-aarch64.so
+ https://raw.githubusercontent.com/c-smile/sciter-sdk/${_sciter_commit}/license.htm>sciter-EULA.htm"
+checksum="97c63636a1110cb997354df1bf95ca6362abc8fd9875f633ef6d3056cf0cc0ac
+ 25dde1ec04632a88b91218d362d45e4bbc89c1bfb1fe235b0534d66e249fe2f5
+ a1682fbf55e004f1862d6ace31b5220121d20906bdbf308d0a9237b451e4db86
+ 6ea18f6efb4e33cfc0e9a7036c524619fe24ccaa3fe12fdb59c1ff5efc55c925
+ a52733cc90fb112a730b67bbbe6fc1102fad644753af9bd584cab8ba0da3db49"
+skip_extraction="libsciter-gtk-x86_64.so libsciter-gtk-aarch64.so sciter-EULA.htm"
+noshlibprovides=yes
+nocross="Builds its vcpkg dependencies and links a prebuilt sciter binary for the target architecture"
+export VCPKG_DISABLE_METRICS=1
+
+post_extract() {
+	git clone https://github.com/microsoft/vcpkg rustdesk-${version}/vcpkg
+	cd rustdesk-${version}/vcpkg
+	git checkout 2026.07.29
+	cd $wrksrc
+	case "$XBPS_TARGET_MACHINE" in
+	x86_64) _sciter="libsciter-gtk-x86_64.so" ;;
+	aarch64) _sciter="libsciter-gtk-aarch64.so" ;;
+	esac
+	mv hbb_common*/* rustdesk-${version}/libs/hbb_common/
+	cp "${XBPS_SRCDISTDIR}/${pkgname}-${version}/${_sciter}" rustdesk-${version}/libsciter-gtk.so
+	cp "${XBPS_SRCDISTDIR}/${pkgname}-${version}/sciter-EULA.htm" rustdesk-${version}/sciter-EULA.htm
+}
+
+pre_build() {
+	python3 res/inline-sciter.py
+	cd vcpkg
+	./bootstrap-vcpkg.sh -disableMetrics
+}
+
+do_build() {
+	export VCPKG_ROOT=$wrksrc/rustdesk-${version}/vcpkg
+	vcpkg/vcpkg install --x-install-root=$VCPKG_ROOT/installed --disable-metrics
+	cargo build --release --features unix-file-copy-paste,hwcodec,inline
+}
+
+do_install() {
+	vinstall res/logo.svg 644 usr/share/icons/hicolor/scalable/apps rustdesk.svg
+	for i in 32 64 128; do
+		vinstall res/${i}x${i}.png 644 usr/share/icons/hicolor/${i}x${i}/apps
+	done
+	vinstall res/rustdesk.desktop 644 usr/share/applications
+	vinstall libsciter-gtk.so 644 usr/lib
+	vbin target/release/rustdesk
+	vlicense LICENCE
+	vlicense sciter-EULA.htm
+}
