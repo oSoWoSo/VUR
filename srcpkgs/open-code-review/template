@@ -1,0 +1,15 @@
+# Template file for 'open-code-review'
+pkgname=open-code-review
+version=1.14.8
+revision=1
+build_style=go
+go_import_path="github.com/alibaba/open-code-review"
+go_package="./cmd/opencodereview"
+go_ldflags="-X main.Version=v${version}"
+hostmakedepends="go git"
+short_desc="Hybrid architecture code review tool"
+maintainer="zenobit <zen@osowoso.org>"
+license="Apache-2.0"
+homepage="https://github.com/alibaba/open-code-review"
+distfiles="https://github.com/alibaba/open-code-review/archive/refs/tags/v${version}.tar.gz"
+checksum=a3f089e7c148c7cdb4ea27096f9011ac7075bfd902fd26ec8b4ca2a8da446edf
