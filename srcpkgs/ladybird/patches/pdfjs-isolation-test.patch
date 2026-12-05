@@ -1,0 +1,32 @@
+Only register the PDF viewer isolation test when the optional PDF.js resources
+are available, as for test-web and the Python PDF viewer tests. Keep all other
+image decoder isolation tests enabled, with the definition local to this source.
+
+--- a/Tests/LibWebView/CMakeLists.txt
++++ b/Tests/LibWebView/CMakeLists.txt
+@@ -251,6 +251,7 @@
+ 
+ 
+ if (NOT WIN32)
++    set_property(SOURCE TestImageDecoderIsolation.cpp APPEND PROPERTY COMPILE_DEFINITIONS HAS_PDFJS=$<BOOL:${PDFJS_FOUND}>)
+     target_sources(TestLibWebView PRIVATE HeadlessTest.cpp)
+     target_link_libraries(TestLibWebView PRIVATE LibCrypto LibDiff LibImageDecoders LibImageDecoderClient LibJS)
+     add_dependencies(TestLibWebView ladybird_build_resource_files ${ladybird_helper_processes})
+--- a/Tests/LibWebView/TestImageDecoderIsolation.cpp
++++ b/Tests/LibWebView/TestImageDecoderIsolation.cpp
+@@ -159,6 +159,7 @@
+     outln("PASS: the renderers of a site share one image decoder, which a renderer leaves when it hosts a second site");
+ }
+ 
++#if HAS_PDFJS
+ // The PDF viewer has an origin of its own, but it only shows what the site of its process gave it. A renderer that hosts it
+ // has not come to host a second site, so it stays with the decoder of its site.
+ 
+@@ -211,6 +212,7 @@
+ 
+     outln("PASS: a renderer that hosts the PDF viewer stays with the image decoder of its site");
+ }
++#endif
+ 
+ // Who shares a decoder decides whose images a malicious image can reach, so these are the rules that keep them apart. The
+ // child IDs stand for processes that do not exist, which the manager has no reason to care about.

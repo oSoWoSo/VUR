@@ -1,0 +1,5 @@
+# This is a private FFmpeg cut down to Ladybird's codec set, carrying Vulkan
+# patches written against one release (9.0.2). A version-only bump would leave
+# those patches failing to apply and the codec set unverified, so check upstream
+# releases by hand and refresh the patches when bumping.
+disabled="pinned FFmpeg release with version-specific patches"

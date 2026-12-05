@@ -1,0 +1,13 @@
+Mesa/RADV reads /proc/cpuinfo to detect CPU features. The compositor sandbox
+does not allow it, which can make GPU initialization fail.
+
+--- a/Libraries/LibSandbox/GpuDriverPaths.cpp
++++ b/Libraries/LibSandbox/GpuDriverPaths.cpp
+@@ -170,6 +170,7 @@ ErrorOr<void> add_gpu_driver_paths(Vector<PathRule>& paths)
+     TRY(add_path_if_exists(paths, "/proc/self"sv, PathRule::Access::ReadOnly));
+     TRY(add_path_if_exists(paths, "/proc/meminfo"sv, PathRule::Access::ReadOnly));
+     TRY(add_path_if_exists(paths, "/proc/stat"sv, PathRule::Access::ReadOnly));
++    TRY(add_path_if_exists(paths, "/proc/cpuinfo"sv, PathRule::Access::ReadOnly));
+     TRY(add_path_if_exists(paths, "/proc/filesystems"sv, PathRule::Access::ReadOnly));
+     TRY(add_path_if_exists(paths, "/proc/sys/dev"sv, PathRule::Access::ReadOnly));
+     TRY(add_path_if_exists(paths, "/proc/driver/nvidia"sv, PathRule::Access::ReadOnly));

@@ -1,0 +1,13 @@
+Honor the shipped Cargo.lock rather than silently resolving new versions
+when CMake invokes Cargo directly instead of xbps-src's cargo build style.
+
+--- a/Meta/CMake/rust_crate.cmake
++++ b/Meta/CMake/rust_crate.cmake
+@@ -438,6 +438,7 @@
+     endif()
+ 
+     set(cargo_common_flags
++        --locked
+         "--target=${RUST_TARGET_TRIPLE}"
+         --package ${ARG_CRATE_NAME}
+         --manifest-path "${manifest_path}"

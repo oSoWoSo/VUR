@@ -1,0 +1,26 @@
+A fragment navigation asserts that a document without a latest session history entry can only be an
+initial about:blank. TestViewSource's view_source_of_source_page breaks that assumption: it sets
+location.hash on the about:srcdoc document of a view-source tab, whose navigation is still
+committing, so the document has no latest entry yet and is not about:blank. The assertion fires,
+the render process dies and the test suite hangs until its headless timeout, which is what makes
+TestLibWebView fail (and, in the same session-history family, the UI-process session history test
+time out) on slower machines.
+
+The handler for the case is already there: adopt the entry that is displaying the document, as the
+initial about:blank path does, so the navigation continues as a same-document navigation. Only the
+assertion that narrows it to about:blank is wrong, so drop it.
+--- a/Libraries/LibWeb/HTML/LocalNavigable.cpp
++++ b/Libraries/LibWeb/HTML/LocalNavigable.cpp
+@@ -4303,7 +4303,11 @@
+     //         So instead, we set its latest entry to the entry it's displayed by — as the URL and history update steps
+     //         would have. The update then runs as a same-document navigation — which fires popstate and hashchange.
+     if (!active_document()->latest_entry()) {
+-        VERIFY(active_document()->is_initial_about_blank());
++        // AD-HOC: The document displaying an entry can still have no latest entry of its own while its navigation is
++        //         committing — a fragment navigation started from script against a freshly created document, such as
++        //         the about:srcdoc behind a view-source tab, reaches this point that way. Adopt the entry that is
++        //         displaying the document, exactly as for the initial about:blank above, instead of asserting that
++        //         only an initial about:blank can get here.
+         active_document()->set_latest_entry(active_entry);
+     }
+ 
