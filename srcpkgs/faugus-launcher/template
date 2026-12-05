@@ -1,0 +1,17 @@
+# Template file for 'faugus-launcher'
+pkgname=faugus-launcher
+version=2.6.3
+revision=1
+build_style=meson
+hostmakedepends="pkg-config gtk-update-icon-cache python3-packaging-bootstrap gettext"
+depends="python3-vdf"
+short_desc="Simple and lightweight app for running Windows games using UMU-Launcher"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/Faugus/faugus-launcher"
+distfiles="https://github.com/Faugus/faugus-launcher/archive/refs/tags/${version}.tar.gz"
+checksum=43c2f3255db3dd2fba9bb646c682ce4e3e26c0c43a4752bba84fd2d9e20d352f
+
+post_install() {
+	vlicense LICENSE
+}
