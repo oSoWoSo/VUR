@@ -1,0 +1,19 @@
+# Template file for 'python3-hishel'
+pkgname=python3-hishel
+version=2.1.0
+revision=1
+build_style=python3-pep517
+hostmakedepends="hatchling hatch-fancy-pypi-readme"
+makedepends=""
+depends="python3-msgpack python3-typing_extensions"
+checkdepends="python3-pytest python3-anysqlite python3-typing_extensions python3-inline-snapshot"
+short_desc=" Elegant HTTP Caching for Python"
+maintainer="zenobit <zen@osowoso.org>"
+license="BSD-3-Clause"
+homepage="https://github.com/karpetrosyan/hishel"
+distfiles="https://github.com/karpetrosyan/hishel/archive/refs/tags/${version}.tar.gz"
+checksum=d2aefbaa4df053fd723de41a6f0b3bc69891cb03ea06c97c75bb8b23de53b352
+
+post_install() {
+	vlicense LICENSE
+}
