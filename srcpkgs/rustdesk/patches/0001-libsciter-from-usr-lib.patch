@@ -1,0 +1,32 @@
+rustdesk looks for its dlopen()ed sciter plugin under /usr/share/rustdesk, a layout
+only flatpak and the AppImage use. Void keeps shared objects in /usr/lib, so point the
+lookup there instead of shipping an ELF data blob inside /usr/share.
+
+Paths are relative to $wrksrc (the 00-patches hook cds there, not to $build_wrksrc), so
+they carry the tarball's top directory, the same way srcpkgs/arcan patches do.
+
+--- a/rustdesk-1.5.3/src/ui.rs
++++ b/rustdesk-1.5.3/src/ui.rs
+@@ -42,16 +42,16 @@
+     #[cfg(all(target_os = "linux", feature = "inline"))]
+     {
+         let app_dir = std::env::var("APPDIR").unwrap_or("".to_string());
+-        let mut so_path = "/usr/share/rustdesk/libsciter-gtk.so".to_owned();
++        let mut so_path = "/usr/lib/libsciter-gtk.so".to_owned();
+         for (prefix, dir) in [
+-            ("", "/usr"),
+-            ("", "/app"),
+-            (&app_dir, "/usr"),
+-            (&app_dir, "/app"),
++            ("", "/usr/lib"),
++            ("", "/app/lib"),
++            (&app_dir, "/usr/lib"),
++            (&app_dir, "/app/lib"),
+         ]
+         .iter()
+         {
+-            let path = format!("{prefix}{dir}/share/rustdesk/libsciter-gtk.so");
++            let path = format!("{prefix}{dir}/libsciter-gtk.so");
+             if std::path::Path::new(&path).exists() {
+                 so_path = path;
+                 break;
