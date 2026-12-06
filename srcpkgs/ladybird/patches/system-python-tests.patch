@@ -1,0 +1,18 @@
+Respect ENABLE_NETWORK_DOWNLOADS when preparing the test interpreter. The
+Void template supplies test dependencies through checkdepends, so a -Q build
+must not create a pip environment or fetch unrelated linters from PyPI.
+
+--- a/Meta/CMake/python_environment.cmake
++++ b/Meta/CMake/python_environment.cmake
+@@ -1,5 +1,11 @@
+ include_guard()
+ 
++if (NOT ENABLE_NETWORK_DOWNLOADS)
++    set(LADYBIRD_TEST_PYTHON "${Python3_EXECUTABLE}")
++    add_custom_target(ladybird_python_environment)
++    return()
++endif()
++
+ set(python_environment_script "${LADYBIRD_SOURCE_DIR}/Meta/Utils/python_environment.py")
+ set(python_requirements "${LADYBIRD_SOURCE_DIR}/requirements.txt")
+ 

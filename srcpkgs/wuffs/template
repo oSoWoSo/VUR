@@ -1,0 +1,19 @@
+# Template file for 'wuffs'
+pkgname=wuffs
+version=0.3.6
+revision=1
+short_desc="Wuffs single-file C library for parsing and decoding files"
+maintainer="zenobit <zen@osowoso.org>"
+license="Apache-2.0 OR MIT"
+homepage="https://github.com/google/wuffs-mirror-release-c"
+distfiles="https://github.com/google/wuffs-mirror-release-c/archive/refs/tags/v${version}.tar.gz"
+checksum=966aa37431bc13c3de0da82a9a9485341e72a74db3491d41748c37e46d89b782
+
+do_check() {
+	${CC} ${CPPFLAGS} ${CFLAGS} -DWUFFS_IMPLEMENTATION -fsyntax-only release/c/wuffs-v0.3.c
+}
+
+do_install() {
+	vinstall release/c/wuffs-v0.3.c 644 usr/include/wuffs
+	vlicense LICENSE
+}

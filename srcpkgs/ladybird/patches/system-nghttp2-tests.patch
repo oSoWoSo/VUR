@@ -1,0 +1,50 @@
+Test the system nghttp2 contract rather than Ladybird's private response-header
+filtering patch. Keep successful valid HTTP/2 coverage, assert the precise error
+for forbidden fields, and verify that those fields never reach the caller.
+
+--- a/Tests/RequestServer/TestHTTP2ConnectionSpecificFields.cpp
++++ b/Tests/RequestServer/TestHTTP2ConnectionSpecificFields.cpp
+@@ -145,13 +145,13 @@
+ 
+ }
+ 
+-// A connection-specific field isn't allowed in an HTTP/2 response, but some servers send one. The response is still
+-// delivered, without that field, rather than failing.
+-TEST_CASE(http2_response_with_connection_specific_fields_is_delivered)
++// Stock nghttp2 rejects forbidden connection-specific response fields. Upstream Ladybird's
++// private nghttp2 patch instead filters them; that is not the system library's contract.
++static void check_http2_response(Vector<std::pair<StringView, StringView>> response_fields, CURLcode expected_result)
+ {
+     MUST(RequestServer::initialize_libcurl());
+ 
+-    HTTP2Server server({ { "connection"sv, "close"sv }, { "keep-alive"sv, "timeout=5"sv }, { "x-test"sv, "delivered"sv } });
++    HTTP2Server server(move(response_fields));
+ 
+     auto* easy = curl_easy_init();
+     VERIFY(easy);
+@@ -169,8 +169,22 @@
+     curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &status);
+     curl_easy_cleanup(easy);
+ 
+-    EXPECT_EQ(result, CURLE_OK);
++    EXPECT_EQ(result, expected_result);
+     EXPECT_EQ(status, 200);
+-    EXPECT(headers.contains_slow("x-test: delivered"sv));
++    if (expected_result == CURLE_OK)
++        EXPECT(headers.contains_slow("x-test: delivered"sv));
++    else
++        EXPECT(!headers.contains_slow("x-test: delivered"sv));
+     EXPECT(!headers.contains_slow("connection: close"sv));
+-}
++    EXPECT(!headers.contains_slow("keep-alive: timeout=5"sv));
++}
++
++TEST_CASE(http2_valid_response_is_delivered)
++{
++    check_http2_response({ { "x-test"sv, "delivered"sv } }, CURLE_OK);
++}
++
++TEST_CASE(http2_response_with_connection_specific_fields_is_rejected)
++{
++    check_http2_response({ { "connection"sv, "close"sv }, { "keep-alive"sv, "timeout=5"sv }, { "x-test"sv, "delivered"sv } }, CURLE_HTTP2_STREAM);
++}

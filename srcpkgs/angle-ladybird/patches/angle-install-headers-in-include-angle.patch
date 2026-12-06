@@ -1,0 +1,18 @@
+Export ANGLE's headers from include/angle.
+
+The distribution installs ANGLE's headers under /usr/include/angle so they do
+not collide with Mesa's EGL and GLES headers, so the exported INSTALL_INTERFACE
+must point there too. Otherwise a consumer of the installed targets picks up
+/usr/include and finds the wrong EGL/GLES headers.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -398,7 +398,7 @@
+ foreach(_target IN LISTS _possibleTargets)
+     if(TARGET ${_target})
+         list(APPEND _installableTargets "${_target}")
+-        target_include_directories(${_target} INTERFACE $<INSTALL_INTERFACE:include>)
++        target_include_directories(${_target} INTERFACE $<INSTALL_INTERFACE:include/angle>)
+     endif()
+ endforeach()
+ 

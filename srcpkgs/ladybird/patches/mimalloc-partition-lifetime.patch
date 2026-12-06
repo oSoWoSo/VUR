@@ -1,0 +1,68 @@
+Use mimalloc 3's cross-thread heaps as process-lifetime allocation partitions.
+The v2 thread-owned heap assumption leaks a first-class heap for every historical
+thread under v3, eventually exhausting vm.max_map_count. Do not delete heaps at
+thread exit: surviving allocations would migrate to the general heap, weakening
+partition isolation. Keep allocator security settings unchanged.
+
+Applies after mimalloc-default-heap.patch; requires mimalloc >= 3.7.1.
+
+--- a/AK/kmalloc.cpp
++++ b/AK/kmalloc.cpp
+@@ -5,6 +5,7 @@
+  * SPDX-License-Identifier: BSD-2-Clause
+  */
+ 
++#include <AK/Array.h>
+ #include <AK/Assertions.h>
+ #include <AK/Atomic.h>
+ #include <AK/FFIHelpers.h>
+@@ -124,17 +125,30 @@
+     return mi_malloc(size);
+ }
+ 
+-// A mimalloc heap belongs to the thread that made it: only that thread may allocate from it, but any thread may free
+-// its memory. When the thread exits, mimalloc deletes its heaps, and what is still allocated stays valid until freed.
++// Mimalloc 3 heaps are cross-thread and survive the creating thread. Keep one heap per
++// partition for the process lifetime; mimalloc manages their thread-local allocation contexts.
++// Deleting a heap at thread exit would merge its still-live pages into the general heap.
++static_assert(MI_MALLOC_VERSION >= 30701, "This integration requires mimalloc 3.7.1 or newer.");
+ static constexpr size_t PARTITION_COUNT = to_underlying(HeapPartition::String) + 1;
+-AK_TLS_INITIAL_EXEC static thread_local constinit mi_heap_t* s_partition_heaps[PARTITION_COUNT] {};
++
++static auto const& partition_heaps()
++{
++    static auto const heaps = [] {
++        AK::Array<mi_heap_t*, PARTITION_COUNT> heaps {};
++        for (size_t index = 0; index < PARTITION_COUNT; ++index) {
++            if (index == to_underlying(HeapPartition::General))
++                continue;
++            heaps[index] = mi_heap_new();
++            VERIFY(heaps[index]);
++        }
++        return heaps;
++    }();
++    return heaps;
++}
+ 
+ static mi_heap_t* heap_for_partition(HeapPartition partition)
+ {
+-    auto*& heap = s_partition_heaps[to_underlying(partition)];
+-    if (!heap) [[unlikely]]
+-        heap = mi_heap_new();
+-    return heap;
++    return partition_heaps()[to_underlying(partition)];
+ }
+ 
+ void* ak_kmalloc(HeapPartition partition, size_t size)
+@@ -180,8 +194,8 @@
+ 
+ void ak_kmalloc_collect()
+ {
+-    // mi_collect() only visits the calling thread's default heap, so its partitions have to be collected separately.
+-    for (auto* heap : s_partition_heaps) {
++    // Collect the calling thread's allocation contexts for each partition as well as its default heap.
++    for (auto* heap : partition_heaps()) {
+         if (heap)
+             mi_heap_collect(heap, true);
+     }
+

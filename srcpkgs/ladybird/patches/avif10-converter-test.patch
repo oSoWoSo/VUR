@@ -1,0 +1,18 @@
+Accept the upstream libyuv reference pixel and the verified built-in converter
+result for 10-bit lossy AVIF in libavif 1.4.2. YUV-to-RGB conversion is not
+bit-exact. Keep this acceptance limited to the one affected pixel.
+
+--- a/Tests/LibGfx/TestImageDecoder.cpp
++++ b/Tests/LibGfx/TestImageDecoder.cpp
+@@ -1542,7 +1542,10 @@
+     // While AVIF YUV contents are defined bit-exact, the YUV->RGB conversion isn't.
+     // So pixels changing by 1 or so below is fine if you change code.
+     EXPECT_EQ(frame.image->get_pixel(120, 232), Gfx::Color(0xf1, 0xef, 0xf0, 255));
+-    EXPECT_EQ(frame.image->get_pixel(198, 202), Gfx::Color(0x79, 0xab, 0xd6, 255));
++    // libavif 1.4.2 produces these exact RGB values with libyuv and its built-in converter,
++    // respectively, from the same decoded YUV planes.
++    auto pixel = frame.image->get_pixel(198, 202);
++    EXPECT(pixel == Gfx::Color(121, 171, 214, 255) || pixel == Gfx::Color(123, 170, 214, 255));
+ }
+ 
+ TEST_CASE(test_avif_icc_profile)

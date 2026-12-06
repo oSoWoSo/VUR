@@ -1,0 +1,100 @@
+# Template file for 'ffmpeg-ladybird'
+pkgname=ffmpeg-ladybird
+version=9.0.2
+revision=1
+metapackage=yes
+hostmakedepends="pkg-config"
+makedepends="libdav1d-devel libdrm-devel libva-devel libvpx-devel opus-devel
+ vulkan-loader-devel zlib-devel"
+depends="libavcodec-ladybird-${version}_${revision} libavutil-ladybird-${version}_${revision}
+ libswresample-ladybird-${version}_${revision}"
+short_desc="Private FFmpeg libraries for the Ladybird web browser"
+maintainer="zenobit <zen@osowoso.org>"
+license="LGPL-2.1-or-later"
+homepage="https://ffmpeg.org/"
+distfiles="https://ffmpeg.org/releases/ffmpeg-${version}.tar.xz"
+checksum=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+
+case "$XBPS_TARGET_MACHINE" in
+	i686*|x86_64*) hostmakedepends+=" nasm" ;;
+esac
+
+do_configure() {
+	local _arch="${XBPS_TARGET_MACHINE%-musl}"
+	local -a _cross_args=()
+	if [ "$CROSS_BUILD" ]; then
+		case "$_arch" in
+			arm*) _arch=arm ;;
+			mips*) _arch=mips ;;
+			ppc*) _arch=ppc ;;
+		esac
+		_cross_args=(--enable-cross-compile --target-os=linux --arch="$_arch"
+			--sysroot="$XBPS_CROSS_BASE" --cross-prefix="${XBPS_CROSS_TRIPLET}-")
+	fi
+
+	# Match Ladybird's Flatpak codec set; leave H.264, HEVC and AAC to system FFmpeg.
+	./configure --prefix=/usr --libdir=/usr/lib --incdir=/usr/include/ffmpeg-ladybird \
+		--build-suffix=-ladybird \
+		--cc="$CC" --pkg-config=pkg-config --extra-cflags="$CFLAGS $CPPFLAGS" \
+		--extra-ldflags="$LDFLAGS" "${_cross_args[@]}" \
+		--enable-shared --disable-static --enable-pic --disable-doc --disable-stripping \
+		--enable-runtime-cpudetect --disable-autodetect --disable-everything \
+		--disable-network --disable-programs --disable-avdevice --disable-avformat \
+		--disable-avfilter --disable-swscale --enable-avcodec --enable-swresample \
+		--enable-libdav1d --enable-libopus --enable-libvpx --enable-zlib --enable-vulkan \
+		--enable-vaapi --enable-libdrm \
+		--enable-decoder=vp8,vp9,av1,libdav1d,theora,vorbis,opus,flac,mp3float \
+		--enable-decoder=pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_alaw,pcm_mulaw \
+		--enable-encoder=libopus,libvpx_vp8 \
+		--enable-hwaccel=vp9_vulkan,av1_vulkan,vp9_vaapi,av1_vaapi \
+		--enable-parser=vp8,vp9,av1,mpegaudio
+}
+
+do_build() {
+	make ${makejobs}
+}
+
+do_check() {
+	${CC} ${CPPFLAGS} ${CFLAGS} ${LDFLAGS} -I. -o codec-check "${FILESDIR}/codec-check.c" \
+		-Llibavcodec -Llibavutil -Llibswresample -lavcodec-ladybird -lavutil-ladybird \
+		-lswresample-ladybird
+	LD_LIBRARY_PATH="$PWD/libavcodec:$PWD/libavutil:$PWD/libswresample" ./codec-check
+	# No FFmpeg link flags: match Ladybird's dlopen(RTLD_LOCAL)/dlsym loader.
+	${CC} ${CPPFLAGS} ${CFLAGS} ${LDFLAGS} -I. -o loader-check "${FILESDIR}/loader-check.c" -ldl
+	LD_LIBRARY_PATH="$PWD/libavcodec:$PWD/libavutil:$PWD/libswresample" ./loader-check
+}
+
+do_install() {
+	make DESTDIR="$DESTDIR" install-libs install-headers
+}
+
+libavcodec-ladybird_package() {
+	short_desc="Ladybird FFmpeg codec library"
+	pkg_install() {
+		vmove "usr/lib/libavcodec-ladybird.so.*"
+	}
+}
+
+libavutil-ladybird_package() {
+	short_desc="Ladybird FFmpeg utility library"
+	pkg_install() {
+		vmove "usr/lib/libavutil-ladybird.so.*"
+	}
+}
+
+libswresample-ladybird_package() {
+	short_desc="Ladybird FFmpeg audio resampling library"
+	pkg_install() {
+		vmove "usr/lib/libswresample-ladybird.so.*"
+	}
+}
+
+ffmpeg-ladybird-devel_package() {
+	depends="${sourcepkg}-${version}_${revision}"
+	short_desc+=" - development files"
+	pkg_install() {
+		vmove usr/include
+		vmove usr/lib/pkgconfig
+		vmove "usr/lib/lib*-ladybird.so"
+	}
+}
