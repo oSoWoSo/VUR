@@ -1,0 +1,17 @@
+# Template file for 'hyprmoncfg'
+pkgname=hyprmoncfg
+version=1.30.3
+revision=1
+build_style=go
+go_import_path=github.com/crmne/hyprmoncfg
+go_package="./cmd/hyprmoncfg ./cmd/hyprmoncfgd"
+short_desc="Terminal-first monitor configurator and daemon for Hyprland"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/crmne/hyprmoncfg/"
+distfiles="https://github.com/crmne/hyprmoncfg/archive/v${version}.tar.gz"
+checksum=d18edc2ed4334943087189e3805b816c5f90bdaa624d64c2426ec516595e541a
+
+post_install() {
+	vlicense LICENSE
+}
