@@ -1,0 +1,92 @@
+# Template file for 'skia-ladybird'
+pkgname=skia-ladybird
+version=148
+revision=1
+archs="x86_64* aarch64*"
+hostmakedepends="clang22 gn ninja patchelf python3 pkg-config"
+makedepends="expat-devel fontconfig-devel freetype-devel harfbuzz-devel icu-devel
+ libglvnd-devel libjpeg-turbo-devel libwebp-devel libX11-devel
+ Vulkan-Headers VulkanMemoryAllocator zlib-devel"
+short_desc="Skia graphics library built for Ladybird"
+maintainer="zenobit <zen@osowoso.org>"
+license="BSD-3-Clause"
+homepage="https://skia.org/"
+_commit=e7c90ecca9444fe09598f1630ab7cee2c0ee027a
+distfiles="https://github.com/google/skia/archive/${_commit}.tar.gz"
+checksum=7b5158952ebc4e2ce8de19f036b7613e266705003469579d9e98070ead62fc3b
+nocross="GN build uses the native Clang toolchain"
+
+# Serialise a shell flag list as a single GN list of double-quoted strings.
+_gn_flags() {
+	local -; set -f
+	local _flag _sep=
+	printf '['
+	for _flag in $1 $2; do
+		printf '%s"%s"' "$_sep" "${_flag//\$/\\\$}"
+		_sep=,
+	done
+	printf ']'
+}
+
+post_patch() {
+	# Do not expose a second, mismatched Vulkan SDK through Skia's headers.
+	rm -r include/third_party/vulkan
+}
+
+do_configure() {
+	local _cpu
+	case "$XBPS_TARGET_MACHINE" in
+		x86_64*) _cpu=x64 ;;
+		aarch64*) _cpu=arm64 ;;
+	esac
+	# GN reads its arguments as a list of double-quoted strings per variable.
+	gn gen out --args="$(printf 'extra_cflags=%s\nextra_cflags_c=%s\nextra_cflags_cc=%s\nextra_ldflags=%s\n' \
+		"$(_gn_flags "$CPPFLAGS" "-Wno-psabi")" \
+		"$(_gn_flags "$CFLAGS")" \
+		"$(_gn_flags "$CXXFLAGS" "-DSKCMS_DLL -USK_HIDE_PATH_EDIT_METHODS")" \
+		"$(_gn_flags "$LDFLAGS")")
+$(printf '%s\n' \
+		'cc="clang"' 'cxx="clang++"' "target_cpu=\"$_cpu\"" \
+		'is_official_build=true' 'is_component_build=true' 'is_debug=false' \
+		'skia_use_dng_sdk=false' 'skia_use_piex=false' 'skia_use_wuffs=false' \
+		'skia_use_libpng_decode=false' 'skia_use_libpng_encode=false' \
+		'skia_use_no_png_encode=true' \
+		'skia_use_perfetto=false' 'skia_use_vulkan=true' \
+		'skia_vulkan_memory_allocator_dir="/usr"' 'skia_use_system_icu=true')"
+}
+
+do_build() {
+	ninja ${makejobs} -C out :skia :modules
+}
+
+do_check() {
+	clang++ ${CPPFLAGS} ${CXXFLAGS} ${LDFLAGS} -std=c++17 -DSKCMS_DLL \
+		-I. $(pkg-config --cflags fontconfig) "${FILESDIR}/smoke-check.cpp" \
+		-Lout -Wl,-rpath,"$PWD/out" -lskia -lskcms -o out/smoke-check
+	out/smoke-check
+}
+
+do_install() {
+	patchelf --set-soname "libskia.so.${version}" out/libskia.so
+	vinstall out/libskia.so 755 usr/lib "libskia.so.${version}"
+	ln -s "libskia.so.${version}" "${DESTDIR}/usr/lib/libskia.so"
+	vinstall out/libskcms.a 644 usr/lib
+	find include modules -name '*.h' -exec install -Dm644 '{}' "${DESTDIR}/usr/include/skia/{}" \;
+	vmkdir usr/lib/pkgconfig
+	printf '%s\n' 'prefix=/usr' 'libdir=${prefix}/lib' 'includedir=${prefix}/include/skia' \
+		'Name: skia' 'Description: Skia graphics library' "Version: ${version}" \
+		'Libs: -L${libdir} -lskia -lskcms' 'Cflags: -I${includedir} -I${includedir}/include' \
+		> "${DESTDIR}/usr/lib/pkgconfig/skia.pc"
+	vlicense LICENSE
+}
+
+skia-ladybird-devel_package() {
+	depends="${sourcepkg}>=${version}_${revision} fontconfig-devel Vulkan-Headers"
+	short_desc+=" - development files"
+	pkg_install() {
+		vmove usr/include
+		vmove usr/lib/libskia.so
+		vmove usr/lib/libskcms.a
+		vmove usr/lib/pkgconfig
+	}
+}

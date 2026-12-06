@@ -1,0 +1,55 @@
+The kind fact queries the layout engine exports to C++ return bool, and rustc 1.99.0 emits
+those returns without normalising them to 0 and 1:
+
+    layout_node_kind_is_replaced_box:
+        mov    %edi,%ecx
+        movabs $0x2020044262,%rax
+        shr    %cl,%rax
+        ret
+
+That is the bit mask of the replaced kinds shifted down by the kind, so a kind that is not a
+replaced box still comes back as a nonzero byte (BlockContainer, kind 2, returns 0x98). The C++
+declaration says bool, and clang relies on the ABI guarantee that a bool return is already 0 or 1,
+so it reads that byte as true. is_replaced_box() was therefore true for every box, and the caret
+navigation that treats a non-editable atomic inline as a replaced box took the wrong branch on an
+empty inline-block line:
+
+    Tests/LibWeb/Text/expected/Editing/caret-on-empty-line-with-comment.txt
+    -only-inline-block, forward by character: P@0, "B"@0
+    +only-inline-block, forward by character: P@0, P@1
+
+aarch64 lowers the same function differently, which is why the suite passed there and failed on
+both x86_64 libcs.
+
+Return the fact as a byte and normalise it in Rust - the u8 path compiles to a jump table and a
+zero-extending load - and have C++ compare against zero. Revert this once the toolchain normalises
+bool returns again.
+
+--- a/Libraries/LibWeb/Rust/src/layout/tree_builder.rs
++++ b/Libraries/LibWeb/Rust/src/layout/tree_builder.rs
+@@ -1089,8 +1089,12 @@
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "C" fn layout_node_kind_is_replaced_box(kind: NodeKind) -> bool {
+-    node_facts::kind_is_replaced_box(kind)
++pub extern "C" fn layout_node_kind_is_replaced_box(kind: NodeKind) -> u8 {
++    if node_facts::kind_is_replaced_box(kind) {
++        1
++    } else {
++        0
++    }
+ }
+ 
+ /// Whether a box of `kind`, built for an element whose style was `built_for`, can show the style `style` as it is. A box
+--- a/Libraries/LibWeb/Layout/Node.h
++++ b/Libraries/LibWeb/Layout/Node.h
+@@ -219,7 +219,7 @@
+     bool is_inline_node() const { return kind() == RustFFI::NodeKind::InlineNode; }
+     bool is_svg_box() const { return RustFFI::layout_node_kind_is_svg_box(kind()); }
+     bool is_svg_pattern_box() const { return kind() == RustFFI::NodeKind::SVGPatternBox; }
+-    bool is_replaced_box() const { return RustFFI::layout_node_kind_is_replaced_box(kind()); }
++    bool is_replaced_box() const { return RustFFI::layout_node_kind_is_replaced_box(kind()) != 0; }
+     bool is_table_wrapper() const { return kind() == RustFFI::NodeKind::TableWrapper; }
+ 
+     template<typename T>

@@ -1,0 +1,5 @@
+# ANGLE, its build-system overlay and the tracked headers all come from pinned
+# commits; version, _angle_commit and _ladybird_version are bumped together.
+# The default check would otherwise read ladybird release tags from the overlay
+# distfile and compare them against ANGLE's revision number.
+disabled="pinned ANGLE commit from Ladybird's vcpkg overlay"

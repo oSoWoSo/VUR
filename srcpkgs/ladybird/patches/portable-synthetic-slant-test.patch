@@ -1,0 +1,171 @@
+Make synthetic-slant ink coverage independent of HarfBuzz's bounding algorithm.
+Retain exact upright, advance, baseline and font metrics, validate every raw
+metric and compare unmasked Canvas/OffscreenCanvas results. Independently
+verify known sheared Ahem rectangles at several sizes. One 26.6-unit tolerance
+is limited to this geometric fixture; screenshot baselines are unchanged.
+No production text-measurement algorithm changes.
+
+--- a/Tests/LibWeb/Text/input/canvas/2d-measure-text.html
++++ b/Tests/LibWeb/Text/input/canvas/2d-measure-text.html
+@@ -7,41 +7,61 @@
+         "alphabeticBaseline", "ideographicBaseline",
+     ];
+ 
+-    function measure(context, text) {
++    // HarfBuzz 11.2 added outline-based synthetic ink extents instead of sheared rectangles.
++    // Check their geometry independently in 2d-measure-text-synthetic-slant.html,
++    // while retaining exact advances and font/baseline metrics here.
++    const syntheticInkMembers = new Set([
++        "actualBoundingBoxLeft", "actualBoundingBoxRight", "actualBoundingBoxAscent", "actualBoundingBoxDescent",
++    ]);
++
++    function measure(context, text, stableInkBounds = true) {
+         const metrics = context.measureText(text);
+-        println(`  ${JSON.stringify(text)}: ${members.map(member => metrics[member]).join(", ")}`);
++        const rawValues = members.map(member => metrics[member]);
++        if (!rawValues.every(Number.isFinite))
++            throw new Error("Text metrics must be finite");
++        const values = members.map((member, index) =>
++            !stableInkBounds && syntheticInkMembers.has(member) ? "outline-specific" : rawValues[index]);
++        if (!stableInkBounds && (metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight <= 0
++            || metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent <= 0))
++            throw new Error("Nonempty synthetic text must have nonempty ink bounds");
++        println(`  ${JSON.stringify(text)}: ${values.join(", ")}`);
++        return rawValues;
+     }
+ 
+     function exercise(label, context) {
++        const results = [];
+         println(`${label}:`);
+         for (const font of ["10px sans-serif", "23px serif", "bold 17.5px monospace", "italic 9px sans-serif"]) {
+             context.font = font;
+             println(` ${context.font}`);
+             for (const text of ["", " ", "Hello, world!", "a\tb\nc\fd\re", "é😀漢字 mixed", "\ud800 lone"])
+-                measure(context, text);
++                results.push(measure(context, text, !font.startsWith("italic ") || !/\S/.test(text)));
+         }
+         context.font = "15px sans-serif";
+         for (const baseline of ["top", "hanging", "middle", "alphabetic", "ideographic", "bottom"]) {
+             context.textBaseline = baseline;
+             println(` textBaseline ${baseline}`);
+-            measure(context, "Baseline");
++            results.push(measure(context, "Baseline"));
+         }
+         context.textBaseline = "alphabetic";
+         for (const spacing of ["3px", "-1px", "0.5em"]) {
+             context.letterSpacing = spacing;
+             println(` letterSpacing ${spacing}`);
+-            measure(context, "Spaced out");
++            results.push(measure(context, "Spaced out"));
+         }
+         context.letterSpacing = "0px";
+         for (const align of ["start", "end", "left", "right", "center"]) {
+             context.textAlign = align;
+             println(` textAlign ${align}`);
+-            measure(context, "Aligned");
++            results.push(measure(context, "Aligned"));
+         }
++        return results;
+     }
+ 
+     test(() => {
+-        exercise("A canvas", document.createElement("canvas").getContext("2d"));
+-        exercise("An OffscreenCanvas", new OffscreenCanvas(10, 10).getContext("2d"));
++        const canvasMetrics = exercise("A canvas", document.createElement("canvas").getContext("2d"));
++        const offscreenMetrics = exercise("An OffscreenCanvas", new OffscreenCanvas(10, 10).getContext("2d"));
++        if (JSON.stringify(canvasMetrics) !== JSON.stringify(offscreenMetrics))
++            throw new Error("Canvas and OffscreenCanvas raw metrics differ");
+     });
+ </script>
+--- a/Tests/LibWeb/Text/expected/canvas/2d-measure-text.txt
++++ b/Tests/LibWeb/Text/expected/canvas/2d-measure-text.txt
+@@ -23,10 +23,10 @@
+  italic 9px sans-serif
+   "": 0, 0, 0, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+   " ": 4.5, 0, 4.5, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "Hello, world!": 55.78125, -0.59375, 56.921875, 7.1982421875, 1.8017578125, 6.546875, 0.390625, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "a\tb\nc\fd\re": 42.90625, -0.046875, 43.625, 7.1982421875, 1.8017578125, 6.515625, 0.0625, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "é😀漢字 mixed": 49.96875, -0.296875, 50.59375, 7.1982421875, 1.8017578125, 7.609375, 1.46875, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "\ud800 lone": 26.296875, -0.296875, 27.015625, 7.1982421875, 1.8017578125, 5.984375, 0.421875, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "Hello, world!": 55.78125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "a\tb\nc\fd\re": 42.90625, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "é😀漢字 mixed": 49.96875, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "\ud800 lone": 26.296875, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+  textBaseline top
+   "Baseline": 59.90625, -0.90625, 59.078125, 0, 15, -0.7314453125, 12.7001953125, 0, 15, -2.3994140625, -11.9970703125, -15
+  textBaseline hanging
+@@ -80,10 +80,10 @@
+  italic 9px sans-serif
+   "": 0, 0, 0, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+   " ": 4.5, 0, 4.5, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "Hello, world!": 55.78125, -0.59375, 56.921875, 7.1982421875, 1.8017578125, 6.546875, 0.390625, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "a\tb\nc\fd\re": 42.90625, -0.046875, 43.625, 7.1982421875, 1.8017578125, 6.515625, 0.0625, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "é😀漢字 mixed": 49.96875, -0.296875, 50.59375, 7.1982421875, 1.8017578125, 7.609375, 1.46875, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+-  "\ud800 lone": 26.296875, -0.296875, 27.015625, 7.1982421875, 1.8017578125, 5.984375, 0.421875, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "Hello, world!": 55.78125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "a\tb\nc\fd\re": 42.90625, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "é😀漢字 mixed": 49.96875, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
++  "\ud800 lone": 26.296875, outline-specific, outline-specific, 7.1982421875, 1.8017578125, outline-specific, outline-specific, 7.1982421875, 1.8017578125, 5.758594036102295, 0, -1.8017578125
+  textBaseline top
+   "Baseline": 59.90625, -0.90625, 59.078125, 0, 15, -0.7314453125, 12.7001953125, 0, 15, -2.3994140625, -11.9970703125, -15
+  textBaseline hanging
+--- /dev/null
++++ b/Tests/LibWeb/Text/input/canvas/2d-measure-text-synthetic-slant.html
+@@ -0,0 +1,51 @@
++<!DOCTYPE html>
++<script src="../include.js"></script>
++<script>
++    promiseTest(async () => {
++        const face = new FontFace("SlantRectangle", 'url("../wpt-import/fonts/Ahem.ttf")');
++        document.fonts.add(face);
++        await face.load();
++
++        const members = ["width", "actualBoundingBoxLeft", "actualBoundingBoxRight", "actualBoundingBoxAscent", "actualBoundingBoxDescent"];
++        const tolerance = 1 / 64 + 1e-7;
++        const slant = Math.tan(14 * Math.PI / 180);
++        const contexts = [
++            document.createElement("canvas").getContext("2d"),
++            new OffscreenCanvas(10, 10).getContext("2d"),
++        ];
++        let canvasResults;
++        for (const [index, context] of contexts.entries()) {
++            context.textAlign = "left";
++            context.textBaseline = "alphabetic";
++            const results = [];
++            for (const size of [9, 20, 37.5]) {
++                for (const italic of [false, true]) {
++                    context.font = `${italic ? "italic " : ""}${size}px SlantRectangle`;
++                    for (const text of ["X", "XX"]) {
++                        const metrics = context.measureText(text);
++                        // Ahem's X fills a rectangle from -0.2em to 0.8em vertically.
++                        // Synthetic italic shears x by tan(14deg) * y without changing the advance.
++                        const expected = [
++                            size * text.length,
++                            italic ? 0.2 * size * slant : 0,
++                            size * text.length + (italic ? 0.8 * size * slant : 0),
++                            0.8 * size,
++                            0.2 * size,
++                        ];
++                        const values = members.map(member => metrics[member]);
++                        values.forEach((value, memberIndex) => {
++                            if (!Number.isFinite(value) || Math.abs(value - expected[memberIndex]) > tolerance)
++                                throw new Error(`${context.font} ${text} ${members[memberIndex]}: ${value}, expected ${expected[memberIndex]}`);
++                        });
++                        results.push(values);
++                    }
++                }
++            }
++            if (index === 0)
++                canvasResults = results;
++            else if (JSON.stringify(results) !== JSON.stringify(canvasResults))
++                throw new Error("Canvas and OffscreenCanvas metrics differ");
++            println(`${index === 0 ? "Canvas" : "OffscreenCanvas"}: rectangular synthetic-slant geometry PASS`);
++        }
++    });
++</script>
+--- /dev/null
++++ b/Tests/LibWeb/Text/expected/canvas/2d-measure-text-synthetic-slant.txt
+@@ -0,0 +1,2 @@
++Canvas: rectangular synthetic-slant geometry PASS
++OffscreenCanvas: rectangular synthetic-slant geometry PASS
+
