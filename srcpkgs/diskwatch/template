@@ -1,0 +1,18 @@
+# Template file for 'diskwatch'
+pkgname=diskwatch
+version=0.7.3
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config nasm"
+depends="smartmontools"
+short_desc="Single-host, read-only disk diagnostics TUI"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://www.netwatchlabs.com"
+distfiles="https://github.com/matthart1983/diskwatch/archive/refs/tags/v${version}.tar.gz"
+checksum=a83bfb30ef6552dd72068a4740ee41f97453a91d8ce6c5b6fd2f86a78e0cf472
+
+post_install() {
+	vdoc README.md
+	vlicense LICENSE
+}
