@@ -1,0 +1,17 @@
+# Template file for 'nyala'
+pkgname=nyala
+version=0.3.0
+revision=1
+build_style=go
+go_import_path="github.com/wimpysworld/nyala"
+go_package="./cmd/nyala"
+short_desc="Browser for the terminal"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/wimpysworld/nyala"
+distfiles="https://github.com/wimpysworld/nyala/archive/refs/tags/v${version}.tar.gz"
+checksum=b4243b41f2fca8d0f1bfbc4a515a19990a7495b2d65819a1f0cef67cc884c537
+
+post_install() {
+	vlicense LICENSE
+}
