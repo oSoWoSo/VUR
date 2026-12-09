@@ -1,0 +1,29 @@
+# Template file for 'xlibre-xf86-video-mga'
+pkgname=xlibre-xf86-video-mga
+_pkgname=xf86-video-mga
+version=25.0.0
+revision=3
+build_style=gnu-configure
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros xorgproto fakeroot gettext pkgconf"
+depends="virtual?xserver-abi-video-25_1"
+short_desc="XLibre fork of X.Org Matrox Graphics Adapter video driver"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/X11Libre/xf86-video-mga"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=af619a36e6b7c8f951e3c1329889bbacd8864ed8dea32d306ab8cfd748b24ad4
+provides="xf86-video-mga-${version}_${revision}"
+replaces="xf86-video-mga>=0"
+
+LDFLAGS="-Wl,-z,lazy"
+CFLAGS="-fcommon"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	autoreconf -if
+}
+
+post_install() {
+	vlicense COPYING
+}

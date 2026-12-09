@@ -1,0 +1,30 @@
+# Template file for 'xlibre-xf86-video-openchrome'
+pkgname=xlibre-xf86-video-openchrome
+_pkgname=xf86-video-openchrome
+version=25.0.0
+revision=3
+build_style=gnu-configure
+configure_args="--prefix=/usr"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel libXvMC-devel xorgproto fakeroot m4 gettext pkgconf"
+depends="virtual?xserver-abi-video-25_1"
+short_desc="XLibre fork of X.Org driver for VIA IGPs"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/X11Libre/xf86-video-openchrome"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=8e14401a2160c6a7174b09875b4f87d2ad92cecad51e4762fc8739a536cb835a
+provides="xf86-video-openchrome-${version}_${revision}"
+replaces="xf86-video-openchrome>=0"
+
+CFLAGS="-I$XBPS_CROSS_BASE/usr/include/xorg -fcommon"
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	NOCONFIGURE=1 ./autogen.sh
+}
+
+post_install() {
+	vlicense COPYING
+}

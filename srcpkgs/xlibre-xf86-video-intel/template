@@ -1,0 +1,31 @@
+# Template file for 'xlibre-xf86-video-intel'
+pkgname=xlibre-xf86-video-intel
+_pkgname=xf86-video-intel
+version=25.0.3
+revision=2
+archs="i686* x86_64*"
+build_style=gnu-configure
+configure_args="--with-default-dri=3 --libexecdir=/usr/lib"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros libXScrnSaver-devel libXcursor-devel libXinerama-devel libXrandr-devel libXtst-devel libXvMC-devel fakeroot gettext pkgconf valgrind-devel libXdamage-devel libXxf86vm-devel"
+depends="virtual?xserver-abi-video-25_1 mesa-dri"
+short_desc="XLibre Intel video driver"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/X11Libre/xf86-video-intel"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=436303892e1eb72c4e2678510f6af5b0b62d00fbdc6f5be73865212a09cd5480
+provides="xf86-video-intel-${version}_${revision}"
+replaces="xf86-video-intel>=0"
+
+CFLAGS="-fcommon"
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	NOCONFIGURE=1 ./autogen.sh
+}
+
+post_install() {
+	vlicense COPYING
+}

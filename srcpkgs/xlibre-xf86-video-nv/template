@@ -1,0 +1,29 @@
+# Template file for 'xlibre-xf86-video-nv'
+pkgname=xlibre-xf86-video-nv
+_pkgname=xf86-video-nv
+version=25.0.0
+revision=3
+build_style=gnu-configure
+configure_args="--prefix=/usr"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros libXi-devel xorgproto"
+depends="virtual?xserver-abi-video-25_1 mesa-dri"
+short_desc="NVIDIA video driver for the XLibre X server"
+maintainer="zenobit <zen@osowoso.org>"
+license="MIT"
+homepage="https://github.com/X11Libre/xf86-video-nv"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=cc8573fb3672410523b6b9758f2affb1f0867bf95708c092279e0e3014f12b04
+provides="xf86-video-nv-${version}_${revision}"
+replaces="xf86-video-nv>=0"
+
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	autoreconf -fi
+}
+
+post_install() {
+	vlicense COPYING
+}

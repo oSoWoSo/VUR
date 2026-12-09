@@ -1,0 +1,30 @@
+# Template file for 'xlibre-xf86-video-i128'
+pkgname=xlibre-xf86-video-i128
+_pkgname=xf86-video-i128
+version=25.0.0
+revision=3
+archs="i686* x86_64*"
+build_style=gnu-configure
+configure_args="--prefix=/usr --disable-dri"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros expat-devel libdrm-devel libXi-devel xorgproto pkgconf"
+depends="virtual?xserver-abi-video-25_1"
+short_desc="Xlibre ATI Rage128 video driver"
+maintainer="zenobit <zen@osowoso.org>"
+license="X11"
+homepage="https://github.com/X11Libre/xf86-video-i128"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=8429acab3df07ea0ea8d1f6d2584abd6bfe877c533cf21adebad95ef9d799b4c
+provides="xf86-video-i128-${version}_${revision}"
+replaces="xf86-video-i128>=0"
+
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	autoreconf -fi
+}
+
+post_install() {
+	vlicense COPYING
+}

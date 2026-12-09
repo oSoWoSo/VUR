@@ -1,0 +1,30 @@
+# Template file for 'xlibre-xf86-video-i740'
+pkgname=xlibre-xf86-video-i740
+_pkgname=xf86-video-i740
+version=25.0.0
+revision=3
+archs="i686* x86_64*"
+build_style=gnu-configure
+configure_args="--prefix=/usr"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros libXi-devel xorgproto autogen"
+depends="virtual?xserver-abi-video-25_1"
+short_desc="Xlibre Intel i740 video driver"
+maintainer="zenobit <zen@osowoso.org>"
+license="X11"
+homepage="https://github.com/X11Libre/xf86-video-i740"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=dd797c5eae9cc74a099c695c28bef951e45ecc06effab672fb9b805c2725af5f
+provides="xf86-video-i740-${version}_${revision}"
+replaces="xf86-video-i740>=0"
+
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	NOCONFIGURE=1 ./autogen.sh
+}
+
+post_install() {
+	vlicense COPYING
+}

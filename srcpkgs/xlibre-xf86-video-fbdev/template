@@ -1,0 +1,30 @@
+# Template file for 'xlibre-xf86-video-fbdev'
+pkgname=xlibre-xf86-video-fbdev
+_pkgname=xf86-video-fbdev
+version=25.0.0
+revision=3
+build_style=gnu-configure
+configure_args="--prefix=/usr"
+hostmakedepends="pkg-config xorg-util-macros autoconf automake libtool git"
+makedepends="xlibre-xserver-devel xorg-util-macros xorgproto fakeroot gettext pkgconf"
+depends="virtual?xserver-abi-video-25_1"
+short_desc="XLibre fork of framebuffer video driver"
+maintainer="zenobit <zen@osowoso.org>"
+license="X11"
+homepage="https://github.com/X11Libre/xf86-video-fbdev"
+distfiles="https://github.com/X11Libre/${_pkgname}/archive/refs/tags/${pkgname}-${version}.tar.gz"
+checksum=638ffdbb2e43a9a2b76883efde645a7123ff348212b7722fe970e3949efb9808
+provides="xf86-video-fbdev-${version}_${revision}"
+replaces="xf86-video-fbdev>=0"
+
+CFLAGS="-I$XBPS_CROSS_BASE/usr/include/xorg"
+LDFLAGS="-Wl,-z,lazy"
+
+pre_configure() {
+	export ACLOCAL_PATH="${XBPS_CROSS_BASE:+${XBPS_CROSS_BASE}/usr/share/aclocal}${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+	NOCONFIGURE=1 ./autogen.sh
+}
+
+post_install() {
+	vlicense COPYING
+}
