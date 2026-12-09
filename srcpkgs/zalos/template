@@ -1,0 +1,32 @@
+# Template file for 'zalos'
+pkgname=zalos
+version=1.5.0
+revision=1
+build_style=cmake
+configure_args="-DZALOS_SYSTEM_OPUS=ON"
+hostmakedepends="pkgconf qt6-base qt6-declarative-host-tools"
+makedepends="liblzma-devel openssl-devel libzstd-devel openh264-devel
+ opus-devel qt6-base-devel qt6-declarative-private-devel
+ qt6-multimedia-devel qt6-svg-devel qt6-websockets-devel zlib-devel"
+depends="qt6-imageformats qt6-plugin-sqlite qt6-plugin-tls-openssl"
+checkdepends="dbus dejavu-fonts-ttf"
+short_desc="Lightweight native Qt 6 client for Zalo on Linux"
+maintainer="Coolllyn <leanhduc673@gmail.com>"
+license="MIT AND BSD-3-Clause AND OFL-1.1"
+homepage="https://github.com/cpfriend1721994/zalos"
+changelog="https://raw.githubusercontent.com/cpfriend1721994/zalos/refs/heads/main/CHANGELOG.md"
+distfiles="https://github.com/cpfriend1721994/zalos/archive/refs/tags/v${version}.tar.gz"
+checksum=83d50927a8004b35cfb99a040eaaa5c97f331475c7a4c50d3321bc93b39e9a34
+make_check_pre="env QT_QPA_PLATFORM=offscreen"
+
+if [ "$XBPS_CHECK_PKGS" ]; then
+	configure_args+=" -DBUILD_TESTING=ON"
+else
+	configure_args+=" -DBUILD_TESTING=OFF"
+fi
+
+post_install() {
+	vlicense LICENSE
+	vlicense engines/zcall-cpp/LICENSE zcall-cpp.LICENSE
+	vlicense assets/fonts/NotoSans-OFL.txt NotoSans.LICENSE
+}
