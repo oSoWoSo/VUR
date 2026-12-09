@@ -1,0 +1,27 @@
+# Template file for 'floorp-bin'
+pkgname=floorp-bin
+version=12.21.5
+revision=1
+archs="x86_64 aarch64"
+short_desc="Browser built for keeping the Open, Private and Sustainable Web alive"
+maintainer="zenobit <zen@osowoso.org>"
+license="MPL-2.0"
+homepage="https://github.com/Floorp-Projects/Floorp"
+distfiles="https://github.com/Floorp-Projects/Floorp/releases/download/v${version}/floorp-linux-aarch64.tar.xz
+ https://github.com/Floorp-Projects/Floorp/releases/download/v${version}/floorp-linux-x86_64.tar.xz"
+checksum="aa8bc8e643669694a7a21e0005ebc017493106a89e4974c20a55376f521f6fe6
+ b1410d7612e472402e5718f04ae4e4ac6e8b667528d5f00e54bd096b51b595d8"
+
+do_extract() {
+	vextract "${XBPS_SRCDISTDIR}/${pkgname}-${version}/floorp-linux-${XBPS_TARGET_MACHINE}.tar.xz"
+}
+
+do_install() {
+	vbin "${FILESDIR}/floorp"
+	vmkdir usr/lib/floorp
+	vcopy * usr/lib/floorp
+	vinstall "${FILESDIR}/floorp.desktop" 644 usr/share/applications
+	for size in 16 32 48 64 128; do
+		vinstall browser/chrome/icons/default/default${size}.png 644 usr/share/icons/hicolor/${size}x${size}/apps floorp.png
+	done
+}
