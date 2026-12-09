@@ -1,0 +1,47 @@
+# Template file for 'luciole'
+pkgname=luciole
+version=1.1.0
+revision=1
+build_style=meson
+make_check_args="--exclude=operation-activity --exclude=thumbnail --exclude=archive-service --print-errorlogs"
+hostmakedepends="pkgconf wayland-devel"
+makedepends="acl-devel cairo-devel fontconfig-devel freetype-devel
+ gdk-pixbuf-devel harfbuzz-devel json-c++ libarchive-devel
+ libcurl-devel libglib-devel libglvnd-devel liblzma-devel libpng-devel
+ librsvg-devel libxkbcommon-devel libxml2-devel pango-devel stb
+ tomlplusplus-devel wayland-devel wayland-protocols"
+depends="gsettings-desktop-schemas hicolor-icon-theme"
+checkdepends="7zip dbus ffmpeg ffmpegthumbnailer libwebp-devel poppler
+ python3 dejavu-fonts-ttf"
+short_desc="Native Wayland file manager using Noctalia rendering and controls"
+maintainer="Coolllyn <leanhduc673@gmail.com>"
+license="MIT"
+homepage="https://github.com/noctalia-dev/luciole"
+distfiles="https://github.com/noctalia-dev/luciole/archive/refs/tags/v${version}.tar.gz"
+checksum=cb87975e25f1e5108dafbd5671acc1618e33c511744c042815edefa1956665cb
+
+# chroot HOME=/tmp collides with hardcoded /tmp paths in upstream tests
+make_check_pre="env HOME=/tmp/luciole-check-home"
+
+# librsvg 2.59.2 header triggers -Wexpansion-to-defined under -Wpedantic
+CXXFLAGS+=" -Wno-error=expansion-to-defined"
+
+# permission-service SIGSEGVs under musl.
+if [ "$XBPS_TARGET_LIBC" = musl ]; then
+	make_check_args+=" --exclude=permission-service"
+fi
+
+if [ "$XBPS_CHECK_PKGS" ]; then
+	configure_args+=" -Dtests=enabled"
+else
+	configure_args+=" -Dtests=disabled"
+fi
+
+pre_check() {
+	mkdir -p /tmp/luciole-check-home
+}
+
+post_install() {
+	vlicense LICENSE
+	vlicense lib/assets/fonts/tabler-icons-license.txt tabler-icons.LICENSE
+}
