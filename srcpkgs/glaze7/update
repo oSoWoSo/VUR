@@ -1,0 +1,2 @@
+# Hyprland v0.57.2 falls back to Glaze v7.2.0; keep this package on 7.x.
+ignore="[!7]*"

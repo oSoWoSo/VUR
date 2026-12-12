@@ -1,0 +1,18 @@
+From: Void Linux <voidlinux.org>
+Subject: [PATCH] image: avoid vector::append_range (missing in libstdc++ < 15)
+
+std::vector::append_range comes from P1206R7 and is only implemented in
+libstdc++ 15, so builds with GCC 14 fail with:
+  error: 'class std::vector<unsigned char>' has no member named 'append_range'
+
+--- a/src/image/Image.cpp
++++ b/src/image/Image.cpp
+@@ -351,7 +351,7 @@
+     std::vector<uint8_t> result;
+ 
+     const auto           RESULT = (*ENCODER)(VIEW, options, [&result](std::span<const uint8_t> data) {
+-        result.append_range(data);
++        result.insert(result.end(), data.begin(), data.end());
+         return true;
+     });
+ 
