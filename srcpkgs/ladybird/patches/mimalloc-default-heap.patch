@@ -1,0 +1,42 @@
+Use mimalloc's allocation API directly for the general partition. This
+preserves the calling thread's default heap without using mi_heap_get_default,
+which mimalloc 3 no longer exports.
+
+--- a/AK/kmalloc.cpp
++++ b/AK/kmalloc.cpp
+@@ -131,8 +131,6 @@
+ 
+ static mi_heap_t* heap_for_partition(HeapPartition partition)
+ {
+-    if (partition == HeapPartition::General)
+-        return mi_heap_get_default();
+     auto*& heap = s_partition_heaps[to_underlying(partition)];
+     if (!heap) [[unlikely]]
+         heap = mi_heap_new();
+@@ -141,6 +139,8 @@
+ 
+ void* ak_kmalloc(HeapPartition partition, size_t size)
+ {
++    if (partition == HeapPartition::General)
++        return mi_malloc(size);
+     return mi_heap_malloc(heap_for_partition(partition), size);
+ }
+ 
+@@ -151,6 +151,8 @@
+ 
+ void* ak_kmalloc_aligned(HeapPartition partition, size_t size, size_t alignment)
+ {
++    if (partition == HeapPartition::General)
++        return mi_malloc_aligned(size, alignment);
+     return mi_heap_malloc_aligned(heap_for_partition(partition), size, alignment);
+ }
+ 
+@@ -161,6 +163,8 @@
+ 
+ void* ak_krealloc(HeapPartition partition, void* ptr, size_t size)
+ {
++    if (partition == HeapPartition::General)
++        return mi_realloc(ptr, size);
+     return mi_heap_realloc(heap_for_partition(partition), ptr, size);
+ }
+ 

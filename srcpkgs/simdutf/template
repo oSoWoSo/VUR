@@ -1,0 +1,35 @@
+# Template file for 'simdutf'
+pkgname=simdutf
+version=9.5.1
+revision=1
+build_style=cmake
+configure_args="-DBUILD_SHARED_LIBS=ON -DSIMDUTF_TOOLS=OFF"
+checkdepends="python3"
+short_desc="SIMD-accelerated Unicode and Base64 routines"
+maintainer="zenobit <zen@osowoso.org>"
+license="Apache-2.0 OR MIT"
+homepage="https://github.com/simdutf/simdutf"
+distfiles="https://github.com/simdutf/simdutf/archive/refs/tags/v${version}.tar.gz"
+checksum=c04207d091ad016f2b770f54b27987b9180e4dc303e758b990e7573d28eefa0d
+
+if [ "$XBPS_CHECK_PKGS" ] && [ -z "$CROSS_BUILD" ]; then
+	configure_args+=" -DSIMDUTF_FAST_TESTS=ON"
+else
+	configure_args+=" -DSIMDUTF_TESTS=OFF"
+fi
+
+post_install() {
+	vlicense LICENSE-APACHE
+	vlicense LICENSE-MIT
+}
+
+simdutf-devel_package() {
+	depends="${sourcepkg}>=${version}_${revision}"
+	short_desc+=" - development files"
+	pkg_install() {
+		vmove usr/include
+		vmove usr/lib/cmake
+		vmove usr/lib/pkgconfig
+		vmove "usr/lib/*.so"
+	}
+}

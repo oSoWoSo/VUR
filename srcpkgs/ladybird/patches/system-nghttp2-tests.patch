@@ -1,0 +1,43 @@
+Test the system nghttp2 contract rather than Ladybird's private response-header
+filtering patch. Stock nghttp2 rejects forbidden connection-specific response
+fields instead of dropping them, so the request fails and those fields never
+reach the caller.
+
+--- a/Services/RequestServer/Rust/src/tests/http2_connection_specific_fields.rs
++++ b/Services/RequestServer/Rust/src/tests/http2_connection_specific_fields.rs
+@@ -92,10 +92,11 @@
+     while stream.read(&mut chunk).is_some() {}
+ }
+ 
+-// A connection-specific field isn't allowed in an HTTP/2 response, but some servers send one. The response is still
+-// delivered, without that field, rather than failing.
++// A connection-specific field isn't allowed in an HTTP/2 response. Upstream Ladybird patches nghttp2 to drop such a
++// field and still deliver the response; the system library rejects it, so the request fails instead. Either way the
++// field never reaches the caller.
+ #[test]
+-fn http2_response_with_connection_specific_fields_is_delivered() {
++fn http2_response_with_connection_specific_fields_is_rejected() {
+     run_test_trusting(CA_CERTIFICATE, async |mut service| {
+         let server = TlsServer::start(
+             DEVICE_NAME_CERTIFICATE,
+@@ -131,12 +132,13 @@
+                 _ => None,
+             })
+             .await;
+-        let response = response.expect("the head of the response arrives before the request finishes");
+-
+-        assert_eq!(finished.network_error, None);
+-        assert_eq!(response.status_code, Some(200));
+-        assert_eq!(response.http_version.0, b"http/2");
+-        assert!(response.response_headers.contains(&header("x-test", "delivered")));
+-        assert!(!response.response_headers.contains(&header("connection", "close")));
++        assert!(
++            finished.network_error.is_some(),
++            "the system nghttp2 rejects the forbidden field"
++        );
++        if let Some(response) = response {
++            assert!(!response.response_headers.contains(&header("connection", "close")));
++            assert!(!response.response_headers.contains(&header("keep-alive", "timeout=5")));
++        }
+     });
+ }

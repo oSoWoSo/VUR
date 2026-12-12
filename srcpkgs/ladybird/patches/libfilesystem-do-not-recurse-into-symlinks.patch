@@ -1,0 +1,25 @@
+Do not recurse into symlinked directories when removing a tree.
+
+FileSystem::remove() decided whether to recurse with is_directory(), which
+stats the target. A symlink pointing at a directory was therefore walked into,
+its contents (e.g. a private key next to a certificate link) deleted, and only
+then remove_directory() failed with ENOTDIR on the link itself, so the error
+surfaced from a cleanup guard (TestResourceMapSandbox). Whether that happened
+depended on directory iteration order, so it passed on some machines.
+
+Links are now unlinked; real directories are still removed recursively.
+
+--- a/Libraries/LibFileSystem/FileSystem.cpp
++++ b/Libraries/LibFileSystem/FileSystem.cpp
+@@ -361,7 +361,10 @@
+ 
+ ErrorOr<void> remove(StringView path, RecursionMode mode)
+ {
+-    if (mode == RecursionMode::Allowed && is_directory(path)) {
++    // is_directory() follows links, so a symlink to a directory would be walked
++    // into and its contents deleted before remove_directory() failed with
++    // ENOTDIR on the link itself. Unlink links instead.
++    if (mode == RecursionMode::Allowed && !is_link(path) && is_directory(path)) {
+         auto di = Core::DirIterator(path, Core::DirIterator::SkipParentAndBaseDir);
+         if (di.has_error())
+             return di.error();

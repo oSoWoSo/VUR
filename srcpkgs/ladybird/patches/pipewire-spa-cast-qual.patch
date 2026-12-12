@@ -1,0 +1,31 @@
+The spa headers a distribution ships cast away const inside their own macros, and the tree
+compiles with -Werror, so Services/CameraServer/PipeWireCameraBackend.cpp fails on x86_64,
+aarch64, glibc and musl alike:
+
+    /usr/include/spa-0.2/spa/pod/body.h:261:9: error: cast from 'const spa_pod *' to
+        'spa_pod *' drops const qualifier [-Werror,-Wcast-qual]
+    note: expanded from macro 'SPA_POD_CHECK_TYPE' -> 'SPA_POD_IS_VALID'
+    note: expanded from macro 'SPA_POD_BODY_SIZE'
+        #define SPA_POD_BODY_SIZE(pod) (((struct spa_pod*)(pod))->size)
+
+Making the pkg-config include dirs system headers would be the natural cure, but that only
+works when CMake treats them as include directories: with the CMake in the build image the
+two dirs arrive as separate -I compile arguments, so the warning is raised regardless.
+Suppress -Wcast-qual for this one translation unit; it is the only file in the tree that
+includes spa or pipewire headers.
+
+--- a/Services/CameraServer/CMakeLists.txt
++++ b/Services/CameraServer/CMakeLists.txt
+@@ -55,6 +55,12 @@
+     if (PIPEWIRE_FOUND)
+         target_sources(cameraserverservice PRIVATE PipeWireCameraBackend.cpp)
+         target_compile_definitions(cameraserverservice PRIVATE CAMERASERVER_PLATFORM_BACKEND=1)
++        # spa's public headers cast away const inside their own macros (SPA_POD_BODY_SIZE,
++        # SPA_POD_CHECK_TYPE, SPA_POD_IS_VALID) and the tree compiles with -Werror. The include
++        # dirs come from pkg-config, and whether they count as system headers differs between
++        # CMake versions, so silence the diagnostic for this single translation unit rather
++        # than depend on that.
++        set_source_files_properties(PipeWireCameraBackend.cpp PROPERTIES COMPILE_OPTIONS "-Wno-cast-qual")
+         target_link_libraries(cameraserverservice PRIVATE PkgConfig::PIPEWIRE)
+     else()
+         message(WARNING "No camera backend available")

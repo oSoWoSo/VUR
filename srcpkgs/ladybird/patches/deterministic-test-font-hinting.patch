@@ -1,0 +1,18 @@
+Make hinting explicit for the bundled raster-fixture fonts in test mode.
+FreeType 2.15 selects automatic hinting where 2.13.3 used native loading.
+Preserve native instructions and snapping, normal application policy and other test fonts
+unchanged; do not alter baselines, tolerances or distribution FreeType.
+
+--- a/Services/Compositor/FontSkia.cpp
++++ b/Services/Compositor/FontSkia.cpp
+@@ -294,7 +294,10 @@
+ 
+ #if defined(USE_FONTCONFIG)
+     if (s_use_test_font_rendering) {
++        // Keep native instructions without FreeType's version-dependent auto-hinter fallback.
++        auto const is_raster_fixture_font = font.family().is_one_of("SerenitySans"sv, "Roboto Flex"sv);
+         sk_font.setHinting(SkFontHinting::kNormal);
++        sk_font.setNativeHinting(is_raster_fixture_font);
+     } else {
+         auto options = rendering_options(font, scale, data);
+         sk_font.setHinting(to_skia_hinting(options.hinting_style));

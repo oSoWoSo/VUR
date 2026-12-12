@@ -1,0 +1,13 @@
+SystemProbe includes FFmpegFunctions.h when DMA-BUF video is enabled.
+Give it the private FFmpeg include paths without linking the libraries.
+
+--- a/Services/SystemProbe/CMakeLists.txt
++++ b/Services/SystemProbe/CMakeLists.txt
+@@ -30,6 +30,7 @@
+ endif()
+ if (SYSTEM_PROBE_DESCRIBES_FFMPEG)
+     target_link_libraries(SystemProbe PRIVATE LibMediaCodecs)
++    ladybird_use_bundled_ffmpeg_headers(SystemProbe)
+ endif()
+ 
+ if (WIN32)

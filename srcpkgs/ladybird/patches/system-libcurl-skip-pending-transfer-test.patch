@@ -1,0 +1,25 @@
+Tests/LibWeb/Text/input/Fetch/https-request-does-not-wait-on-busy-http1-connection.html
+asserts the contract of upstream's patched libcurl, which only the vcpkg build ships:
+Meta/CMake/vcpkg/overlay-ports/curl/wake-all-pending-transfers.patch defines
+LIBCURL_WAKES_ALL_PENDING_TRANSFERS, which enables CURLOPT_PIPEWAIT in
+Services/RequestServer/Request.cpp and wakes transfers that wait for a connection whose TLS
+handshake never finishes. Stock libcurl (what this package links against) keeps those transfers
+in its pending queue until CURLOPT_CONNECTTIMEOUT expires, so with the 90 s timeout from
+Request.cpp every request to the fixture's HTTPS echo server fails with "Timeout reached" and
+the page only prints "Request with 'cors' response tainting failed CORS check". The failure is
+deterministic: it reproduces outside CI with a single test worker, so the suite retry cannot
+rescue it. Skip the test instead of weakening its assertion - what it checks is real, it is just
+unreachable without the patched curl.
+
+--- a/Tests/LibWeb/TestConfig.ini
++++ b/Tests/LibWeb/TestConfig.ini
+@@ -1473,6 +1473,9 @@
+ Text/input/wpt-import/credential-management/require_securecontext.html
+ 
+ [Skipped]
++; Needs upstream's patched libcurl (LIBCURL_WAKES_ALL_PENDING_TRANSFERS); system libcurl keeps
++; the transfers pending until the 90 s connect timeout, so the HTTPS echo requests time out.
++Text/input/Fetch/https-request-does-not-wait-on-busy-http1-connection.html
+ Text/input/wpt-import/html/semantics/embedded-content/the-embed-element/embed-in-object-fallback-subdocument.html
+ Text/input/wpt-import/html/semantics/embedded-content/the-embed-element/embed-iframe.html
+ ; Expects "1111 2222 3333" to overflow 12ch, but it fits in the test font

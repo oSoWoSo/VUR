@@ -1,0 +1,24 @@
+Report MathML token ink metrics as whole CSS pixels.
+
+The Ahem fixture has whole-pixel metrics, but the descent is computed through
+the inline layout's stretch/scaling path, so its value depends on the width of
+long double: x86_64 reports exactly 8, aarch64 7.984375 (511/64). Rounding the
+measured ascent and descent keeps every assertion on the integers the dump
+records (0, 8, 32, 52, 28) and still catches real metric regressions, without
+freezing one architecture's rounding.
+
+Expected output is unchanged.
+
+--- a/Tests/LibWeb/Text/input/MathML/token-ink.html
++++ b/Tests/LibWeb/Text/input/MathML/token-ink.html
+@@ -21,7 +21,9 @@
+         const baseline = document.getElementById("baseline").getBoundingClientRect().top;
+         for (const token of document.querySelectorAll("mi, mn, mo, mtext")) {
+             const rect = token.getBoundingClientRect();
+-            println(`${token.id || token.localName} ${token.textContent}: ascent ${baseline - rect.top}, descent ${rect.bottom - baseline}`);
++            const ascent = Math.round(baseline - rect.top);
++            const descent = Math.round(rect.bottom - baseline);
++            println(`${token.id || token.localName} ${token.textContent}: ascent ${ascent}, descent ${descent}`);
+         }
+         done();
+     });

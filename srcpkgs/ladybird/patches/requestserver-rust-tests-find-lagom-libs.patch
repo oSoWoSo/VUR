@@ -1,0 +1,50 @@
+Find the Lagom libraries of the build tree where CMAKE_INSTALL_LIBDIR puts them.
+
+The RequestServer unit tests link the C++ libraries the crate calls into, and its build
+script looks for liblagom-ak under <build>/lib in the build tree. Upstream derives the
+in-build library directory from CMAKE_INSTALL_LIBDIR, so a distribution that installs the
+private Lagom libraries into a subdirectory, as Void does with lib/ladybird, builds them
+under <build>/lib/ladybird instead. The search then found nothing, linked only the system
+libraries, and the requestserver_service test binary failed to link with undefined
+references to the C++ side, such as ladybird_alloc and url_rust_blob_url_entry_unref.
+
+Accept either location, which keeps the upstream layout working unchanged.
+
+--- a/Services/RequestServer/Rust/build.rs
++++ b/Services/RequestServer/Rust/build.rs
+@@ -27,12 +27,18 @@
+ /// The libraries of others that the service calls into.
+ const THIRD_PARTY_LIBRARIES: [&str; 3] = ["curl", "sqlite3", "ssl"];
+ 
+-/// The build directory that the crate is built in, such as Build/release, if it is built in one.
+-fn find_build_directory(out_dir: &Path) -> Option<&Path> {
+-    out_dir.ancestors().find(|directory| {
+-        ["so", "dylib"]
+-            .iter()
+-            .any(|extension| directory.join(format!("lib/liblagom-ak.{extension}")).exists())
++/// The build directory that the crate is built in, such as Build/release, and the directory of it that holds the Lagom
++/// libraries, if it is built in one. That directory is a subdirectory of the library directory when the build puts them
++/// where the distribution installs them, such as for CMAKE_INSTALL_LIBDIR=lib/ladybird.
++fn find_build_directory(out_dir: &Path) -> Option<(PathBuf, PathBuf)> {
++    out_dir.ancestors().find_map(|directory| {
++        ["lib", "lib/ladybird"].iter().find_map(|subdirectory| {
++            let library_directory = directory.join(subdirectory);
++            let holds_lagom = ["so", "dylib"]
++                .iter()
++                .any(|extension| library_directory.join(format!("liblagom-ak.{extension}")).exists());
++            holds_lagom.then(|| (directory.to_path_buf(), library_directory))
++        })
+     })
+ }
+ 
+@@ -44,8 +50,8 @@
+         println!("cargo::rustc-link-arg=-Wl,-rpath,{}", directory.display());
+     };
+ 
+-    if let Some(build_directory) = build_directory {
+-        link_directory(&build_directory.join("lib"));
++    if let Some((build_directory, library_directory)) = &build_directory {
++        link_directory(library_directory);
+         // The build directory has the libraries that it does not take from the system here.
+         let vcpkg_directories = std::fs::read_dir(build_directory.join("vcpkg_installed"));
+         for triplet in vcpkg_directories.into_iter().flatten().flatten() {

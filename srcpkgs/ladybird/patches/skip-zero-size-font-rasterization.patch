@@ -1,0 +1,120 @@
+Do not rasterize exactly zero-sized fonts. FreeType 2.15 rejects Skia's
+zero transform and substitutes identity, producing ink for font-size:0
+and font-size-adjust:0. Keep CSS/layout metrics and tiny positive fonts
+unchanged. All shared adapter callers already handle an absent font.
+
+--- a/Services/Compositor/FontSkia.cpp
++++ b/Services/Compositor/FontSkia.cpp
+@@ -278,6 +278,9 @@
+ 
+ Optional<SkFont> skia_font(Gfx::Font const& font, float scale, [[maybe_unused]] bool requests_lcd_text)
+ {
++    if (font.pixel_size() == 0)
++        return {};
++
+     auto& data = font_data(font);
+     if (!data.typeface)
+         return {};
+
+--- a/Tests/Compositor/CMakeLists.txt
++++ b/Tests/Compositor/CMakeLists.txt
+@@ -10,6 +10,7 @@
+ 
+ # These drive Skia directly, and the compositor keeps its Skia dependency private.
+ list(APPEND TEST_SOURCES
++    TestFontSkia.cpp
+     TestForceDarkImageFilter.cpp
+     TestPaintingSurface.cpp
+     TestYUVData.cpp
+--- /dev/null
++++ b/Tests/Compositor/TestFontSkia.cpp
+@@ -0,0 +1,42 @@
++/*
++ * Copyright (c) 2026-present, the Ladybird developers.
++ *
++ * SPDX-License-Identifier: BSD-2-Clause
++ */
++
++#include <Compositor/FontSkia.h>
++#include <LibCore/MappedFile.h>
++#include <LibGfx/Font/Font.h>
++#include <LibGfx/Font/Typeface.h>
++#include <LibTest/TestCase.h>
++#include <core/SkFont.h>
++
++static NonnullRefPtr<Gfx::Typeface> load_test_typeface()
++{
++    auto mapping = MUST(Core::MappedFile::map("../../Base/res/fonts/SerenitySans-Regular.ttf"sv));
++    return MUST(Gfx::Typeface::try_load_from_temporary_memory(mapping->bytes()));
++}
++
++TEST_CASE(zero_size_fonts_do_not_produce_skia_fonts)
++{
++    auto typeface = load_test_typeface();
++    auto font = typeface->font(0);
++    EXPECT_EQ(font->pixel_size(), 0.0f);
++    for (float scale : { 1.0f, 2.0f })
++        EXPECT(!Compositor::skia_font(*font, scale).has_value());
++}
++
++TEST_CASE(tiny_positive_fonts_remain_rasterizable)
++{
++    auto typeface = load_test_typeface();
++    for (float pixels : { 0.25f, 0.5f, 1.0f, 16.0f }) {
++        auto font = typeface->font(pixels * 0.75f);
++        EXPECT_EQ(font->pixel_size(), pixels);
++        for (float scale : { 1.0f, 2.0f }) {
++            auto sk_font = Compositor::skia_font(*font, scale);
++            EXPECT(sk_font.has_value());
++            if (sk_font.has_value())
++                EXPECT_EQ(sk_font->getSize(), pixels * scale);
++        }
++    }
++}
+--- /dev/null
++++ b/Tests/LibWeb/Ref/input/zero-font-preserves-box-paint.html
+@@ -0,0 +1,21 @@
++<!doctype html>
++<link rel="match" href="../expected/zero-font-preserves-box-paint.html">
++<style>
++    body {
++        margin: 0;
++        background: white;
++    }
++    .box {
++        position: absolute;
++        left: 8.25px;
++        top: 10.5px;
++        width: 300px;
++        height: 35px;
++        background: #afffb3;
++        border: 3px solid blue;
++        line-height: 24px;
++        color: black;
++        font-family: SerenitySans;
++    }
++</style>
++<div class="box" style="font-size: 0; text-shadow: 3px 4px 1px red">zero &#x378;</div>
+--- /dev/null
++++ b/Tests/LibWeb/Ref/expected/zero-font-preserves-box-paint.html
+@@ -0,0 +1,20 @@
++<!doctype html>
++<style>
++    body {
++        margin: 0;
++        background: white;
++    }
++    .box {
++        position: absolute;
++        left: 8.25px;
++        top: 10.5px;
++        width: 300px;
++        height: 35px;
++        background: #afffb3;
++        border: 3px solid blue;
++        line-height: 24px;
++        color: black;
++        font-family: SerenitySans;
++    }
++</style>
++<div class="box"></div>
