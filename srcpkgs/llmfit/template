@@ -1,0 +1,28 @@
+# Template file for 'llmfit'
+pkgname=llmfit
+version=1.1.24
+revision=1
+build_style=cargo
+build_wrksrc="llmfit-tui"
+make_install_args="--force"
+hostmakedepends="nodejs"
+short_desc="Hundreds of models & providers, easy to find what fits your hardware"
+maintainer="zenobit <zenobit@disroot.org>"
+license="MIT"
+homepage="https://github.com/AlexsJones/llmfit"
+distfiles="https://github.com/AlexsJones/llmfit/archive/refs/tags/v${version}.tar.gz"
+checksum=bc2cff7d01d818223a3f2ce7eca6816e376e5f1273ca225eb6c75642d475158d
+
+pre_build() {
+	cd ../llmfit-web
+	npm ci
+	npm run build
+}
+
+do_install() {
+	cargo install --force --path . --root="${DESTDIR}/usr" --locked
+}
+
+post_install() {
+	vlicense ../LICENSE
+}
