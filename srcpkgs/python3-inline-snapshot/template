@@ -1,0 +1,23 @@
+# Template file for 'python3-inline-snapshot'
+pkgname=python3-inline-snapshot
+version=0.38.0
+revision=1
+build_style=python3-pep517
+make_check_args="--deselect tests/test_typing.py::test_typing_args[pyright]
+ --deselect tests/test_typing.py::test_typing_call[pyright]"
+hostmakedepends="hatchling"
+depends="python3-asttokens python3-executing python3-pytest python3-rich
+ python3-typing_extensions"
+checkdepends="black python3 ${depends} python3-anyio python3-attrs python3-isort
+ python3-dirty-equals python3-freezegun python3-hypothesis python3-mypy
+ python3-pydantic python3-pytest-mock python3-pytest-xdist"
+short_desc="Boosts efficiency when writing tests"
+maintainer="zenobit <zen@osowoso.org>"
+license="0BSD"
+homepage="https://15r10nk.github.io/inline-snapshot/latest"
+distfiles="https://github.com/15r10nk/inline-snapshot/archive/refs/tags/v${version}.tar.gz"
+checksum=ae53c4858aff701d687a4a3b0a04a333ddd02dbeaff9a2c028b7b8ee9c25a4fb
+
+post_install() {
+	vlicense LICENSE
+}

@@ -1,0 +1,18 @@
+# Template file for 'python3-fakeredis'
+pkgname=python3-fakeredis
+version=2.41.0
+revision=1
+build_style=python3-pep517
+hostmakedepends="hatchling"
+depends="python3-redis python3-sortedcontainers"
+short_desc="Python implementation of redis API for testing purposes"
+maintainer="zenobit <zen@osowoso.org>"
+license="BSD-3-Clause"
+homepage="https://github.com/cunla/fakeredis-py"
+distfiles="${PYPI_SITE}/f/fakeredis/fakeredis-${version}.tar.gz"
+checksum=a10d97197e6c6e9e98affc10abba9fb0efa9bc5671bbc425dca7f47063c2c577
+make_check=no # tests need a real Redis/Valkey server, hypothesis and pytest plugins
+
+post_install() {
+	vlicense LICENSE
+}
