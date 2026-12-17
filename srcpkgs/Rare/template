@@ -1,0 +1,16 @@
+# Template file for 'Rare'
+pkgname=Rare
+version=1.12.0.237
+revision=1
+build_style=python3-pep517
+hostmakedepends="python3-setuptools python3-setuptools_scm python3-wheel"
+depends="legendary python3-requests python3-QtAwesome python3-orjson
+ python3-pyside6 python3-pyside6-gui python3-pyside6-network
+ python3-pyside6-widgets python3-shiboken6 python3-vdf"
+short_desc="Alternative for Epic Games Launcher, using Legendary"
+maintainer="zenobit <zen@osowoso.org>"
+license="GPL-3.0-only"
+homepage="https://github.com/RareDevs/Rare"
+distfiles="https://github.com/RareDevs/Rare/archive/refs/tags/${version}.tar.gz"
+checksum=7c2ec95f20f637e5ae0518c878c9cbc14005bf2e36b2ae55ca25bf39ee575036
+make_check=no # no tests upstream
