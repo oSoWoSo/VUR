@@ -1,0 +1,69 @@
+Keep dash for the POSIX shell tests when available, but fall back to
+/bin/sh in the Void build chroot, where chroot-bash conflicts with dash.
+
+--- a/internal/inside-distrobox/scripts_test.go
++++ b/internal/inside-distrobox/scripts_test.go
+@@ -78,15 +78,20 @@
+ 	}
+ }
+ 
++func posixTestShell() string {
++	if shell, err := exec.LookPath("dash"); err == nil {
++		return shell
++	}
++	return "/bin/sh"
++}
++
+ // TestExportBinaryProtectsExistingFiles runs the POSIX distrobox-export script
+-// through dash to ensure an existing host file is never replaced unless it is
+-// an export created by distrobox itself.
++// through a POSIX shell to ensure an existing host file is never replaced
++// unless it is an export created by distrobox itself.
+ func TestExportBinaryProtectsExistingFiles(t *testing.T) {
+-	dashPath, err := exec.LookPath("dash")
+-	require.NoError(t, err)
+-
++	shell := posixTestShell()
+ 	scriptsDir := t.TempDir()
+-	_, err = insidedistrobox.ProvisionScripts(scriptsDir)
++	_, err := insidedistrobox.ProvisionScripts(scriptsDir)
+ 	require.NoError(t, err)
+ 
+ 	tmpDir := t.TempDir()
+@@ -113,7 +118,7 @@
+ 		if force {
+ 			args = append(args, "--force")
+ 		}
+-		cmd := exec.Command(dashPath, append([]string{filepath.Join(scriptsDir, "distrobox-export")}, args...)...)
++		cmd := exec.Command(shell, append([]string{filepath.Join(scriptsDir, "distrobox-export")}, args...)...)
+ 		return cmd.CombinedOutput()
+ 	}
+ 
+--- a/internal/inside-distrobox/skel_test.go
++++ b/internal/inside-distrobox/skel_test.go
+@@ -31,13 +31,10 @@
+ )
+ 
+ // TestInitSkelOwnsIntermediateDirectories runs the skel block of
+-// distrobox-init through dash against a fake /etc/skel and checks that every
+-// directory created for a nested skel file is chowned to the container user,
+-// not only the leaf directory.
++// distrobox-init through a POSIX shell against a fake /etc/skel and checks
++// that every directory created for a nested skel file is chowned to the
++// container user, not only the leaf directory.
+ func TestInitSkelOwnsIntermediateDirectories(t *testing.T) {
+-	dashPath, err := exec.LookPath("dash")
+-	require.NoError(t, err)
+-
+ 	initScript, err := os.ReadFile("assets/distrobox-init")
+ 	require.NoError(t, err)
+ 
+@@ -72,7 +69,7 @@
+ 	scriptPath := filepath.Join(tmpDir, "skel-block.sh")
+ 	require.NoError(t, os.WriteFile(scriptPath, []byte(script), 0755))
+ 
+-	cmd := exec.Command(dashPath, scriptPath)
++	cmd := exec.Command(posixTestShell(), scriptPath)
+ 	cmd.Env = append(os.Environ(),
+ 		"DISTROBOX_HOST_HOME="+home,
+ 		"PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"),
